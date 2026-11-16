@@ -12,6 +12,8 @@
 > **どんな modpack・どんな mod 構成でもそのまま使えます（前提 mod 不要）。**
 > Forge・Fabric・NeoForge に対応し、1.7.10 から最新バージョンまで使えます。レシピビューアー（NEI / JEI / EMI / REI）は、入っていれば連携する任意の機能です。
 
+<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo の動作：アイテム目標の追加、ホイールで目標数を変更、プレイ中は HUD でカウント、達成した行にチェック" width="800"></p>
+
 ## できること
 
 - **メモとアイテム目標を 1 つのリストに** — 何でも書けるメモと、「鉄インゴット 64 個」のようなアイテム目標を並べて管理できます。

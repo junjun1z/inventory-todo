@@ -5,6 +5,8 @@
 > **Works in any modpack, with any combination of mods — no required dependencies.**
 > Drop it into a huge kitchen-sink pack, a tech pack, a vanilla-plus pack or plain Minecraft: it just works. Recipe viewers are optional extras, never requirements.
 
+![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif)
+
 ## Features
 
 - **Notes and item goals in one list** — click "+ Note" to write anything, or add an item and set how many you need.

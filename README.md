@@ -12,6 +12,8 @@ A to-do list right next to your inventory — notes and item goals that count up
 > **Works in any modpack, with any combination of mods — no required dependencies.**
 > Forge, Fabric and NeoForge, from 1.7.10 to the latest versions. Recipe viewers (NEI / JEI / EMI / REI) are optional extras.
 
+<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off" width="800"></p>
+
 ## Features
 
 - **Notes and item goals in one list** — write anything, or add an item and set how many you need.

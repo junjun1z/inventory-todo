@@ -157,4 +157,107 @@ public class DevPlatformImpl implements DevPlatform {
             io.github.junjun1z.inventorytodo.core.Log.warn("clearOverlays: " + t);
         }
     }
+
+    // ---- GIF scene (development only)
+
+    @Override
+    public void loadWorld(String folder) {
+        if (new java.io.File(mc().gameDirectory, "saves/" + folder + "/level.dat").exists()) {
+            mc().createWorldOpenFlows().openWorld(folder, () -> {});
+            return;
+        }
+        net.minecraft.world.level.LevelSettings ls = new net.minecraft.world.level.LevelSettings(folder, net.minecraft.world.level.GameType.SURVIVAL,
+            new net.minecraft.world.level.LevelSettings.DifficultySettings(net.minecraft.world.Difficulty.PEACEFUL, false, false), true,
+            net.minecraft.world.level.WorldDataConfiguration.DEFAULT);
+        mc().createWorldOpenFlows().createFreshLevel(folder, ls, new net.minecraft.world.level.levelgen.WorldOptions(4242L, true, false),
+            access -> access.lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL).value().createWorldDimensions(),
+            (net.minecraft.client.gui.screens.Screen) screen());
+    }
+
+    static boolean gifShow;
+    static double gifX, gifY;
+    private static boolean gifHooked;
+
+    @Override
+    public void gifCursor(boolean show, double x, double y) {
+        gifShow = show;
+        gifX = x;
+        gifY = y;
+        if (!gifHooked) {
+            gifHooked = true;
+            try {
+                Class.forName("io.github.junjun1z.inventorytodo.devtest.GifHook").getMethod("install").invoke(null);
+            } catch (Throwable t) {
+                io.github.junjun1z.inventorytodo.core.Log.warn("GIF hook: " + t);
+            }
+        }
+        if (!show || screen() == null) return;
+        try {
+            double s = mc().getWindow().getGuiScale();
+            java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            fx.setAccessible(true);
+            fy.setAccessible(true);
+            fx.setDouble(mc().mouseHandler, x * s);
+            fy.setDouble(mc().mouseHandler, y * s);
+        } catch (Throwable t) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("GIF mouse: " + t);
+        }
+    }
+
+    /** Draws the pointer (the real one is not in the framebuffer) */
+    static void drawCursor(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+        if (!gifShow) return;
+        String[] art = {"B", "BB", "BWB", "BWWB", "BWWWB", "BWWWWB", "BWWWWWB", "BWWWWWWB", "BWWWWWWWB", "BWWWWWBBBB", "BWWBWWB", "BWB BWWB", "BB  BWWB",
+            "B    BWWB", "     BWWB", "      BB"};
+        io.github.junjun1z.inventorytodo.mc.GfxImpl gfx = new io.github.junjun1z.inventorytodo.mc.GfxImpl(g);
+        gfx.raise();
+        int x0 = (int) Math.round(gifX), y0 = (int) Math.round(gifY);
+        for (int r = 0; r < art.length; r++) {
+            for (int c = 0; c < art[r].length(); c++) {
+                char ch = art[r].charAt(c);
+                if (ch != ' ') gfx.fill(x0 + c, y0 + r, x0 + c + 1, y0 + r + 1, ch == 'B' ? 0xFF000000 : 0xFFFFFFFF);
+            }
+        }
+    }
+
+    @Override
+    public void gifPlace() {
+        MinecraftServer server = mc().getSingleplayerServer();
+        server.execute(() -> {
+            try {
+                ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+                net.minecraft.server.level.ServerLevel level = (net.minecraft.server.level.ServerLevel) p.level();
+                com.mojang.datafixers.util.Pair<net.minecraft.core.BlockPos, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> found = level.findClosestBiome3d(
+                    h -> h.is(net.minecraft.world.level.biome.Biomes.CHERRY_GROVE), p.blockPosition(), 6400, 32, 64);
+                if (found == null) return;
+                int cx = found.getFirst().getX(), cz = found.getFirst().getZ();
+                // an open grass spot (no leaves above) a few blocks from the grove, looking at it
+                for (int r = 6; r <= 40; r += 2) {
+                    for (int i = 0; i < 16; i++) {
+                        double ang = Math.PI * 2 * i / 16;
+                        int x = cx + (int) Math.round(Math.cos(ang) * r), z = cz + (int) Math.round(Math.sin(ang) * r);
+                        level.getChunk(x >> 4, z >> 4); // generate it before reading the height
+                        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                        int yl = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
+                        if (y != yl || y <= level.getMinY() + 2) continue;
+                        if (!level.getBlockState(new net.minecraft.core.BlockPos(x, y - 1, z)).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) continue;
+                        float yaw = (float) Math.toDegrees(Math.atan2(cz - z, cx - x)) - 90f;
+                        // the first blocks towards the grove must be open (no trunk or leaves right in front)
+                        double len = Math.max(1, Math.hypot(cx - x, cz - z));
+                        boolean open = true;
+                        for (int d = 1; d <= 8 && open; d++) {
+                            int bx = x + (int) Math.round((cx - x) / len * d), bz = z + (int) Math.round((cz - z) / len * d);
+                            for (int dy = 0; dy <= 2; dy++) if (!level.getBlockState(new net.minecraft.core.BlockPos(bx, y + dy, bz)).isAir()) open = false;
+                        }
+                        if (!open) continue;
+                        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "tp @p " + (x + 0.5) + " " + y + " " + (z + 0.5) + " " + yaw + " 5");
+                        return;
+                    }
+                }
+            } catch (Throwable t) {
+                io.github.junjun1z.inventorytodo.core.Log.warn("GIF place: " + t);
+            }
+        });
+    }
 }

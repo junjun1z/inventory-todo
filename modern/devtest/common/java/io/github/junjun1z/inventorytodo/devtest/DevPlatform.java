@@ -41,6 +41,12 @@ public interface DevPlatform {
     /** Removes toasts and chat lines before a screenshot. Default: nothing. */
     default void clearOverlays() {}
 
+    /** GIF scene: draws a mouse pointer at the GUI position and moves the game's mouse there. Default: nothing. */
+    default void gifCursor(boolean show, double x, double y) {}
+
+    /** GIF scene: moves the player to a good looking place. Default: nothing. */
+    default void gifPlace() {}
+
     /** Brings the game window to the front (so real input reaches it) */
     void focusWindow();
 }

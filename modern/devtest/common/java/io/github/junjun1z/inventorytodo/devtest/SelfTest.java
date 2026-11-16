@@ -47,6 +47,12 @@ public final class SelfTest {
         String flag = new String(Files.readAllBytes(Core.mc()
             .configDir()
             .resolve("selftest.flag")), StandardCharsets.UTF_8);
+        if (flag.contains("gif")) {
+            GifShowcase g = new GifShowcase(dev);
+            Core.devTick = g::tick;
+            Log.info("GIF scene armed");
+            return;
+        }
         if (flag.contains("showcase")) {
             Showcase sc = new Showcase(dev);
             Core.devTick = sc::tick;
