@@ -386,7 +386,7 @@ public class McImpl implements Mc {
     public java.util.function.Predicate<String> serverSender;
 
     @Override
-    public Object currentScreen() {
+    public Object openScreen() {
         return mc().screen;
     }
 

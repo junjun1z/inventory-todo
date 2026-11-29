@@ -142,7 +142,7 @@ public interface Mc {
     // ------------------------------------------------------------------ sharing (defaults: not supported yet)
 
     /** The open screen, or null */
-    default Object currentScreen() {
+    default Object openScreen() {
         return null;
     }
 

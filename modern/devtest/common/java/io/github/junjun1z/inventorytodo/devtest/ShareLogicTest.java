@@ -552,7 +552,7 @@ public final class ShareLogicTest {
                 case "setClipboard":
                     clipboard[0] = (String) args[0];
                     return null;
-                case "currentScreen":
+                case "openScreen":
                     return null;
                 case "hashCode":
                     return 1;

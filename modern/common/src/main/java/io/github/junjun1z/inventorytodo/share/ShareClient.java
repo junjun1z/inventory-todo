@@ -228,7 +228,7 @@ public final class ShareClient {
             sendHello();
         }
         if (lists.isEmpty()) return;
-        if (++ticks % 20 == 0) Core.recount(mc.currentScreen());
+        if (++ticks % 20 == 0) Core.recount(mc.openScreen());
         if (ticks % 5 == 0) flushCounts(now);
         Iterator<Invite> it = invites.iterator();
         while (it.hasNext()) if (it.next().expires < now) it.remove();
@@ -309,7 +309,7 @@ public final class ShareClient {
         SharedList l = list(id);
         if (l == null) store.showPersonal();
         else store.showShared(l.id, l.rows);
-        Core.recount(mc().currentScreen());
+        Core.recount(mc().openScreen());
     }
 
     // =====================================================================
@@ -823,7 +823,7 @@ public final class ShareClient {
         List<TodoEntry> list = Rows.fromJson(rows);
         Core.store()
             .appendPersonal(list);
-        Core.recount(mc().currentScreen());
+        Core.recount(mc().openScreen());
         return list.size();
     }
 
