@@ -483,7 +483,6 @@ public final class ShareClient {
         List<String[]> b = new ArrayList<>();
         b.add(new String[] { tr("inventorytodo.share.btn.join"), "/invtodo _join " + id, tr("inventorytodo.share.btn.join.tip", name) });
         b.add(new String[] { tr("inventorytodo.share.btn.decline"), "/invtodo _decline " + id, null });
-        b.add(new String[] { tr("inventorytodo.share.btn.block"), "/invtodo _block " + from, tr("inventorytodo.share.btn.block.tip", from) });
         sayButtons("§e" + tr("inventorytodo.share.invite.chat", from, name), b);
     }
 

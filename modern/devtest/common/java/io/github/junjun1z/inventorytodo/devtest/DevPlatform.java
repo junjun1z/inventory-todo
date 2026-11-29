@@ -49,4 +49,40 @@ public interface DevPlatform {
 
     /** Brings the game window to the front (so real input reaches it) */
     void focusWindow();
+
+    // ---- sharing self-test (defaults: not available) ----
+
+    /** Opens the chat screen */
+    default void openChat() {}
+
+    /** Plain text of the chat lines, newest last */
+    default java.util.List<String> chatLines() {
+        return new java.util.ArrayList<>();
+    }
+
+    /** Switches the game language (reloads resources); false if not possible */
+    default boolean setLanguage(String code) {
+        return false;
+    }
+
+    /** True while resources are reloading */
+    default boolean reloading() {
+        return false;
+    }
+
+    /** Clicks the chat at a GUI position through the loader's screen events (chat buttons) */
+    default boolean chatClick(double x, double y) {
+        return false;
+    }
+
+    /** Finds a chat button whose click command starts with this text: {x, y} in GUI coordinates, or null */
+    default int[] findChatButton(String commandPrefix) {
+        return null;
+    }
+
+    /** Runs a command on the integrated server */
+    default void serverCommand(String cmd) {}
+
+    /** Leaves the server / world and quits */
+    default void disconnect() {}
 }

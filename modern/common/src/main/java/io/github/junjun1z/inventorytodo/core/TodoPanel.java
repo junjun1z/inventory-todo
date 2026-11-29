@@ -311,7 +311,7 @@ public final class TodoPanel {
     }
 
     private int footerY() {
-        return py + ph - FOOTER_H;
+        return py + ph - footerH();
     }
 
     private static final int ADD_TEXT_X = 3, ADD_TEXT_W = 50;
@@ -384,10 +384,11 @@ public final class TodoPanel {
     private void row(List<Btn> out, int y, HitType[] types, String[] labels, boolean[] enabled) {
         int n = types.length, avail = pw - 6 - 2 * (n - 1), need = 0;
         int[] w = new int[n];
-        for (int i = 0; i < n; i++) need += w[i] = textW(labels[i]) + 4;
+        for (int i = 0; i < n; i++) need += w[i] = textW(labels[i]) + 2;
         int x = px + 3, used = 0;
         for (int i = 0; i < n; i++) {
-            int bw = i == n - 1 ? avail - used : w[i] + (avail - need) * w[i] / Math.max(1, need);
+            // spare room is shared equally; if the labels are too wide they shrink in proportion
+            int bw = i == n - 1 ? avail - used : avail >= need ? w[i] + (avail - need) / n : w[i] * avail / Math.max(1, need);
             out.add(new Btn(types[i], x, y, bw, labels[i], enabled[i]));
             x += bw + 2;
             used += bw;
@@ -1902,9 +1903,16 @@ public final class TodoPanel {
     // rendering
     // =====================================================================
 
+    /** Development only: mouse position used for drawing (screenshots of hover states); null in normal use */
+    public static int[] devMouse;
+
     /** Draws the panel (and its tooltip). Called after the container screen has been drawn. */
     public void render(Object screen, Gfx g, int mx, int my) {
         if (!active(screen)) return;
+        if (devMouse != null) {
+            mx = devMouse[0];
+            my = devMouse[1];
+        }
         lastGfx = g;
         syncTextInput(true);
         pollDrag();

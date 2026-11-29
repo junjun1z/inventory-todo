@@ -45,6 +45,8 @@ public final class ShareLogicTest {
     /** Runs everything; returns the result lines */
     public static List<String> run(boolean withClient) {
         ShareLogicTest t = new ShareLogicTest();
+        ShareServer.DevHook hook = ShareServer.devHook;
+        ShareServer.devHook = null; // the in-game server hook would add its fake member here too
         try {
             t.proto();
             t.chat();
@@ -53,6 +55,8 @@ public final class ShareLogicTest {
         } catch (Throwable e) {
             t.check("exception " + e, false, null);
             e.printStackTrace();
+        } finally {
+            ShareServer.devHook = hook;
         }
         t.log.add(t.fails == 0 ? "share logic: ALL PASSED" : "share logic FAILED: " + t.fails);
         return t.log;

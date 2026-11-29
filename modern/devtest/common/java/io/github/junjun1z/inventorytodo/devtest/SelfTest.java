@@ -53,6 +53,12 @@ public final class SelfTest {
             Log.info("GIF scene armed");
             return;
         }
+        if (flag.contains("share")) {
+            ShareSelfTest st = new ShareSelfTest(dev, flag.trim());
+            Core.devTick = st::tick;
+            Log.info("SHARE SELFTEST armed: " + flag.trim());
+            return;
+        }
         if (flag.contains("showcase")) {
             Showcase sc = new Showcase(dev);
             Core.devTick = sc::tick;

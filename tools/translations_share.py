@@ -48,7 +48,7 @@ ROWS = [
     ("share.btn.to_shared", "+ Shared", "+ 共有", "+ 共享", "+ 共享", "+ 공유", "+ Общий", "+ Geteilt", "+ Commun", "+ Común", "+ Comum"),
     ("share.btn.cancel", "Cancel", "やめる", "取消", "取消", "취소", "Назад", "Zurück", "Retour", "Volver", "Voltar"),
     ("share.btn.ok", "OK", "OK", "确定", "確定", "확인", "OK", "OK", "OK", "OK", "OK"),
-    ("share.btn.add", "Add", "追加", "添加", "新增", "추가", "Добавить", "Hinzufügen", "Ajouter", "Añadir", "Adicionar"),
+    ("share.btn.add", "Add", "追加", "添加", "新增", "추가", "Добавить", "Einfügen", "Ajouter", "Añadir", "Adicionar"),
     ("share.btn.leave", "Leave", "抜ける", "退出", "退出", "나가기", "Выйти", "Verlassen", "Quitter", "Salir", "Sair"),
     ("share.btn.kick", "Remove", "外す", "移除", "移除", "내보내기", "Убрать", "Entfernen", "Retirer", "Quitar", "Remover"),
     ("share.btn.disband", "Disband", "解散", "解散", "解散", "해산", "Удалить", "Auflösen", "Dissoudre", "Disolver", "Desfazer"),
