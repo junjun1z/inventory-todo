@@ -19,11 +19,19 @@ Reference: 1.20.1 Forge (phase 1). Spec: docs/SHARING-1.3.md.
 ## Done (built + tested)
 | family | targets | SP share test |
 | --- | --- | --- |
-| Fabric 1.20.5+ | 1.20.6, 1.21.1, 1.21.3/4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 | 26.3, 1.21.5 PASS |
+| Fabric 1.20.5+ | 1.20.6 ... 26.3 | 26.3, 1.21.5 PASS |
+| Fabric 1.16.5-1.20.4 | old Fabric API networking (ResourceLocation channel); v2 commands 1.19+, v1 commands 1.16.5-1.18.2; chat: message events 1.19.3+, ChatComponentMixin 1.19.2, GuiChatMixin 1.16.5-1.18.2 | 1.18.2 PASS (1.19.2 run hung at startup, retry) |
+| Fabric 1.14.4-1.16.1 | LocalPlayerMixin commands, GuiChatMixin, Fabric API networking-v0 loaded conditionally, PlayerListMixin logout | 1.14.4, 1.16.1 PASS |
+| NeoForge | 1.20.4 (20.4 payload API), 1.20.6-26.3 (RegisterPayloadHandlersEvent optional; 21.8+ client handler via RegisterClientPayloadHandlersEvent, ClientPacketDistributor) | 26.3, 1.21.11, 1.21.1, 1.20.4 PASS |
+| Forge 1.17.1-1.20.1 | SimpleChannel; 1.17.1 commands via ClientChatEvent (no client command API) | 1.17.1, 1.19.2 PASS |
+| forge7 1.20.6-26.3 | ChannelBuilder.optional SimpleChannel; EB7 BUS style for 1.21.6+ | 26.3 PASS; 1.21.1: ServerStartedEvent listener never fires (debugging) |
+
+NOTE: Fabric API is a REQUIRED dependency on ALL Fabric targets (1.14.4-1.19.2 depend on "fabric", newer on
+"fabric-api"); the "need_fabric_api" message is therefore currently unreachable (kept for 1.14.4-1.16.1 code path).
 
 ## Remaining
-Fabric older (1.14.4-1.20.4), NeoForge, Forge 1.17-1.20.1 (others than 1.20.1), forge7/forge7_srg,
-forge_arch 1.14-1.16, 1.12.2 rfg, oldforge 1.8.9-1.11.2, 1.7.10, full collectJars, MP tests.
+forge7 1.21.1-type fix, forge7_srg 1.20.2/1.20.4, forge_arch 1.14-1.16, 1.12.2 rfg, oldforge 1.8.9-1.11.2, 1.7.10,
+full collectJars, MP tests, commit of families after Fabric 1.20.5+ (not yet committed!).
 
 ## Tools (scratchpad, recreate if lost)
 - addshare.py (McImpl sharing block generator), refclick.py (chatCommandAt refactor), devshare.py (devtest methods),

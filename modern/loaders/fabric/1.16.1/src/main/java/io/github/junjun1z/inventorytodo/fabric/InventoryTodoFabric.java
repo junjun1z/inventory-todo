@@ -49,5 +49,6 @@ public class InventoryTodoFabric implements ClientModInitializer {
                 return s.hoveredSlot;
             }
         }, addKey, hudKey));
+        FabricClientShare.init();
     }
 }

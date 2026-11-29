@@ -11,6 +11,7 @@ import io.github.junjun1z.inventorytodo.core.Core;
 public class InventoryTodoForge {
 
     public InventoryTodoForge(FMLJavaModLoadingContext context) {
+        ForgeShare.init();
         if (FMLLoader.getDist()
             .isClient()) ForgeClient.init();
     }

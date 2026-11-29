@@ -63,6 +63,7 @@ public final class ForgeClient {
         }, ADD_KEY, HUD_KEY));
 
         var bus = MinecraftForge.EVENT_BUS;
+        ForgeClientShare.init(bus);
         bus.addListener((ScreenEvent.InitScreenEvent.Post e) -> {
             if (e.getScreen() instanceof AbstractContainerScreen) PANEL.onScreenOpened(e.getScreen());
         });

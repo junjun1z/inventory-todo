@@ -62,6 +62,7 @@ public class InventoryTodoNeoForge {
         }, ADD_KEY, HUD_KEY));
 
         IEventBus bus = NeoForge.EVENT_BUS;
+        NeoClientShare.init(bus, modBus);
         bus.addListener((ScreenEvent.Init.Post e) -> {
             if (e.getScreen() instanceof AbstractContainerScreen) PANEL.onScreenOpened(e.getScreen());
         });

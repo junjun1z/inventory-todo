@@ -96,6 +96,7 @@ public final class ForgeClient {
         }
         Core.init(new McImpl(FMLPaths.CONFIGDIR.get()
             .resolve(Core.MODID), access, ADD_KEY, HUD_KEY));
+        ForgeClientShare.init();
 
         ScreenEvent.Init.Post.BUS.addListener(e -> {
             if (e.getScreen() instanceof AbstractContainerScreen) PANEL.onScreenOpened(e.getScreen());

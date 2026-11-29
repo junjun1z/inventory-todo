@@ -382,6 +382,84 @@ public class McImpl implements Mc {
         return keyName(hudKey);
     }
 
+    // ------------------------------------------------------------------ sharing
+
+    /** Set by the loader glue: sends a sharing message to the server, false if the server has no channel */
+    public java.util.function.Predicate<String> serverSender;
+
+    @Override
+    public Object openScreen() {
+        return mc().screen;
+    }
+
+    @Override
+    public String playerName() {
+        return mc().player == null ? null : mc().player.getGameProfile().getName();
+    }
+
+    @Override
+    public List<String> onlinePlayerNames() {
+        List<String> out = new ArrayList<>();
+        net.minecraft.client.multiplayer.ClientPacketListener conn = mc().getConnection();
+        if (conn == null) return out;
+        for (net.minecraft.client.multiplayer.PlayerInfo p : conn.getOnlinePlayers()) out.add(p.getProfile().getName());
+        return out;
+    }
+
+    /** Name of a player in the tab list by UUID, or null */
+    public static String nameOf(java.util.UUID id) {
+        net.minecraft.client.multiplayer.ClientPacketListener conn = mc().getConnection();
+        if (conn == null || id == null) return null;
+        net.minecraft.client.multiplayer.PlayerInfo p = conn.getPlayerInfo(id);
+        return p == null ? null : p.getProfile().getName();
+    }
+
+    @Override
+    public boolean sendCommand(String command) {
+        net.minecraft.client.multiplayer.ClientPacketListener conn = mc().getConnection();
+        if (conn == null || mc().player == null) return false;
+        conn.sendCommand(command);
+        return true;
+    }
+
+    @Override
+    public void chat(String text) {
+        mc().gui.getChat().addMessage(net.minecraft.network.chat.Component.literal(text));
+    }
+
+    @Override
+    public void chatButtons(String text, List<String[]> buttons) {
+        net.minecraft.network.chat.MutableComponent c = net.minecraft.network.chat.Component.literal(text);
+        for (String[] b : buttons) {
+            net.minecraft.network.chat.Style st = net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.AQUA)
+                .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, b[1]));
+            if (b.length > 2 && b[2] != null) st = st.withHoverEvent(new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, net.minecraft.network.chat.Component.literal(b[2])));
+            c.append(" ").append(net.minecraft.network.chat.Component.literal(b[0]).setStyle(st));
+        }
+        mc().gui.getChat().addMessage(c);
+    }
+
+    @Override
+    public boolean sendToServer(String json) {
+        return serverSender != null && mc().getConnection() != null && serverSender.test(json);
+    }
+
+    /**
+     * Chat button clicks: our buttons run client-side commands, but clicked chat commands skip the client command
+     * handler. Returns true if the click at this position was one of ours (and runs it).
+     */
+    public static boolean chatClick(double mx, double my) {
+        return io.github.junjun1z.inventorytodo.share.Commands.intercept(chatCommandAt(mx, my), false);
+    }
+
+    /** The run-command of the chat text at this GUI position, or null */
+    public static String chatCommandAt(double mx, double my) {
+        net.minecraft.network.chat.Style st = mc().gui.getChat().getClickedComponentStyleAt(mx, my);
+        if (st == null || st.getClickEvent() == null || st.getClickEvent().getAction() != net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND) return null;
+        String v = st.getClickEvent().getValue();
+        return v;
+    }
+
     private static String keyName(KeyMapping k) {
         if (k == null || k.isUnbound()) return null;
         return k.getTranslatedKeyMessage()

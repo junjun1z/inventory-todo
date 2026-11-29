@@ -40,6 +40,7 @@ public class InventoryTodoNeoForge {
     private static final TodoPanel PANEL = TodoPanel.INSTANCE;
 
     public InventoryTodoNeoForge(IEventBus modBus) {
+        NeoShare.init(modBus);
         if (FMLEnvironment.dist != Dist.CLIENT) return;
         createKeys();
         modBus.addListener((RegisterKeyMappingsEvent e) -> {
@@ -70,6 +71,7 @@ public class InventoryTodoNeoForge {
         }, ADD_KEY, HUD_KEY));
 
         IEventBus bus = NeoForge.EVENT_BUS;
+        NeoClientShare.init(bus);
         bus.addListener((ScreenEvent.Init.Post e) -> {
             if (e.getScreen() instanceof AbstractContainerScreen) PANEL.onScreenOpened(e.getScreen());
         });

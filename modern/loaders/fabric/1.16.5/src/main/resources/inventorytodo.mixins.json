@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "io.github.junjun1z.inventorytodo.fabric.mixin",
   "compatibilityLevel": "JAVA_8",
-  "client": ["KeyboardHandlerMixin"],
+  "client": ["GuiChatMixin", "KeyboardHandlerMixin"],
   "injectors": { "defaultRequire": 1 }
 }
