@@ -28,8 +28,11 @@ Reference: 1.20.1 Forge (phase 1). Spec: docs/SHARING-1.3.md.
 | Forge 1.14.4-1.16.5 (forge_arch) | SimpleChannel (fml.network); commands via ClientChatEvent (no client command API); 1.14/1.15 have no channel presence check: client always sends hello, server only sends to players that said hello | 1.16.5, 1.14.4 PASS |
 | Forge 1.12.2 (rfg) + 1.8.9-1.11.2 (forge_uni) | @Mod split: side-safe InventoryTodoForge (clientSideOnly=false, acceptableRemoteVersions *) + ForgeClient (client only); FMLEventChannel "inventorytodo", hello-based presence; ClientCommandHandler command (typed + clicked); ClientChatReceivedEvent hiding | 1.12.2: shared lists PASS; whisper send can't be self-tested (1.12 refuses /msg to yourself) |
 
-ISSUE (needs a look): on the 1.12.2 test instance NO inventorytodo translations load (I18n.hasKey("inventorytodo.title") false),
-also with main's pre-1.3 entry class, so it is not caused by the port. Unknown if the release jar has it too.
+FIXED (pre-existing bug): 1.11.2 and 1.12.2 jars had lower-case .lang names but no pack.mcmeta, so Minecraft treated
+the mod as an old format-2 pack and never found en_us.lang: NO translations on 1.11.x/1.12.x since at least 1.2.x
+(old screenshots show raw keys). Added pack.mcmeta with pack_format 3 -> translations work (1.12.2 verified).
+1.8.9 SP share test: shared lists PASS. Old-version SP failures that are test limitations: one fixture item does not
+exist (11/12 rows) and /msg to yourself is refused before 1.13, so whisper receive/import can't be self-tested.
 
 NOTE: Fabric API is a REQUIRED dependency on ALL Fabric targets (1.14.4-1.19.2 depend on "fabric", newer on
 "fabric-api"); the "need_fabric_api" message is therefore currently unreachable (kept for 1.14.4-1.16.1 code path).
