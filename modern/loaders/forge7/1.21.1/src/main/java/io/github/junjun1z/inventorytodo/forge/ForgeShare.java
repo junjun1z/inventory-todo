@@ -48,6 +48,7 @@ public final class ForgeShare {
         .simpleChannel();
 
     private static int ticks;
+    private static MinecraftServer started;
 
     private ForgeShare() {}
 
@@ -59,15 +60,11 @@ public final class ForgeShare {
             .consumerMainThread(ForgeShare::handle)
             .add();
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener(EventPriority.NORMAL, false, ServerStartedEvent.class, e -> {
-            io.github.junjun1z.inventorytodo.core.Log.info("DEBUG started");
-            ShareServer.INSTANCE = ShareServer.start(host(e.getServer()));
-            io.github.junjun1z.inventorytodo.core.Log.info("DEBUG started ok " + ShareServer.INSTANCE);
-        });
+        bus.addListener(EventPriority.NORMAL, false, ServerStartedEvent.class, e -> ensureStarted(e.getServer()));
         bus.addListener(EventPriority.NORMAL, false, ServerStoppingEvent.class, e -> {
-            io.github.junjun1z.inventorytodo.core.Log.info("DEBUG stopping");
             ShareServer s = ShareServer.INSTANCE;
             ShareServer.INSTANCE = null;
+            started = null;
             if (s != null) s.stop();
         });
         bus.addListener(EventPriority.NORMAL, false, PlayerEvent.PlayerLoggedOutEvent.class, e -> {
@@ -75,10 +72,20 @@ public final class ForgeShare {
             if (s != null) s.onLogout(e.getEntity().getUUID());
         });
         bus.addListener(EventPriority.NORMAL, false, TickEvent.ServerTickEvent.Post.class, e -> {
+            ensureStarted(e.getServer());
             if (++ticks % 20 != 0) return;
             ShareServer s = ShareServer.INSTANCE;
             if (s != null) s.tick();
         });
+    }
+
+    /** Starts the share server once per game server (ServerStartedEvent did not reach us on Forge 52: the tick also checks) */
+    private static void ensureStarted(MinecraftServer server) {
+        if (started == server) return;
+        ShareServer old = ShareServer.INSTANCE;
+        if (old != null) old.stop();
+        started = server;
+        ShareServer.INSTANCE = ShareServer.start(host(server));
     }
 
     private static void handle(Payload m, CustomPayloadEvent.Context ctx) {

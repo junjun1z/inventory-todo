@@ -59,6 +59,7 @@ public final class ForgeClient {
                 return s.getSlotUnderMouse();
             }
         }, ADD_KEY, HUD_KEY));
+        ForgeClientShare.init(net.minecraftforge.common.MinecraftForge.EVENT_BUS);
 
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener((ScreenEvent.Init.Post e) -> {
