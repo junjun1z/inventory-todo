@@ -388,6 +388,87 @@ public class McImpl implements Mc {
         return keyName(hudKey);
     }
 
+    // ------------------------------------------------------------------ sharing
+
+    /** Set by the loader glue: sends a sharing message to the server, false if it cannot */
+    public java.util.function.Predicate<String> serverSender;
+
+    @Override
+    public Object openScreen() {
+        return mc().currentScreen;
+    }
+
+    @Override
+    public String playerName() {
+        return mc().player == null ? null : mc().player.getGameProfile().getName();
+    }
+
+    @Override
+    public List<String> onlinePlayerNames() {
+        List<String> out = new ArrayList<String>();
+        net.minecraft.client.network.NetHandlerPlayClient conn = mc().getConnection();
+        if (conn == null) return out;
+        for (net.minecraft.client.network.NetworkPlayerInfo p : conn.getPlayerInfoMap()) out.add(p.getGameProfile().getName());
+        return out;
+    }
+
+    /** Name of a player in the tab list by UUID, or null */
+    public static String nameOf(java.util.UUID id) {
+        net.minecraft.client.network.NetHandlerPlayClient conn = mc().getConnection();
+        if (conn == null || id == null) return null;
+        net.minecraft.client.network.NetworkPlayerInfo p = conn.getPlayerInfo(id);
+        return p == null ? null : p.getGameProfile().getName();
+    }
+
+    @Override
+    public boolean sendCommand(String command) {
+        if (mc().player == null) return false;
+        mc().player.sendChatMessage("/" + command);
+        return true;
+    }
+
+    @Override
+    public void chat(String text) {
+        mc().ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.text.TextComponentString(text));
+    }
+
+    @Override
+    public void chatButtons(String text, List<String[]> buttons) {
+        net.minecraft.util.text.ITextComponent c = new net.minecraft.util.text.TextComponentString(text);
+        for (String[] b : buttons) {
+            net.minecraft.util.text.ITextComponent l = new net.minecraft.util.text.TextComponentString(b[0]);
+            l.getStyle().setColor(net.minecraft.util.text.TextFormatting.AQUA).setClickEvent(new net.minecraft.util.text.event.ClickEvent(net.minecraft.util.text.event.ClickEvent.Action.RUN_COMMAND, b[1]));
+            if (b.length > 2 && b[2] != null) l.getStyle().setHoverEvent(new net.minecraft.util.text.event.HoverEvent(net.minecraft.util.text.event.HoverEvent.Action.SHOW_TEXT, new net.minecraft.util.text.TextComponentString(b[2])));
+            c.appendText(" ");
+            c.appendSibling(l);
+        }
+        mc().ingameGUI.getChatGUI().printChatMessage(c);
+    }
+
+    @Override
+    public boolean sendToServer(String json) {
+        return serverSender != null && mc().player != null && serverSender.test(json);
+    }
+
+    /** Chat button clicks at a GUI position: runs it if it is one of our hidden commands */
+    public static boolean chatClick(double mx, double my) {
+        return io.github.junjun1z.inventorytodo.share.Commands.intercept(chatCommandAt(mx, my), false);
+    }
+
+    /** The run-command of the chat text at this GUI position, or null */
+    public static String chatCommandAt(double mx, double my) {
+        Minecraft m = mc();
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(m);
+        // the chat expects raw window coordinates
+        int rx = (int) (mx * m.displayWidth / sr.getScaledWidth());
+        int ry = m.displayHeight - (int) (my * m.displayHeight / sr.getScaledHeight()) - 1;
+        net.minecraft.util.text.ITextComponent c = m.ingameGUI.getChatGUI().getChatComponent(rx, ry);
+        if (c == null) return null;
+        net.minecraft.util.text.Style st = c.getStyle();
+        if (st == null || st.getClickEvent() == null || st.getClickEvent().getAction() != net.minecraft.util.text.event.ClickEvent.Action.RUN_COMMAND) return null;
+        return st.getClickEvent().getValue();
+    }
+
     private static String keyName(KeyBinding k) {
         if (k == null || k.getKeyCode() == 0) return null;
         return k.getDisplayName();

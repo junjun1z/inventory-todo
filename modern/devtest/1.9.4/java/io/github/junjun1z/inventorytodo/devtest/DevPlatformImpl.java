@@ -103,4 +103,90 @@ public class DevPlatformImpl implements DevPlatform {
         mc().launchIntegratedServer(folder, folder, exists ? null
             : new net.minecraft.world.WorldSettings(1L, net.minecraft.world.WorldSettings.GameType.SURVIVAL, false, false, net.minecraft.world.WorldType.FLAT));
     }
+
+    // ---- sharing self-test
+
+    @Override
+    public void openChat() {
+        mc().displayGuiScreen(new net.minecraft.client.gui.GuiChat());
+    }
+
+    @Override
+    public java.util.List<String> chatLines() {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        try {
+            Object chat = mc().ingameGUI.getChatGUI();
+            // the line list is private: find it by element type (names are obfuscated in production)
+            for (java.lang.reflect.Field f : net.minecraft.client.gui.GuiNewChat.class.getDeclaredFields()) {
+                if (!java.util.List.class.isAssignableFrom(f.getType())) continue;
+                f.setAccessible(true);
+                java.util.List<?> l = (java.util.List<?>) f.get(chat);
+                if (l.isEmpty() || !(l.get(0) instanceof net.minecraft.client.gui.ChatLine)) continue;
+                for (Object o : l) out.add(0, ((net.minecraft.client.gui.ChatLine) o).getChatComponent().getUnformattedText());
+                break;
+            }
+        } catch (Throwable t) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("chatLines: " + t);
+        }
+        return out;
+    }
+
+    @Override
+    public boolean setLanguage(String code) {
+        Minecraft mc = mc();
+        for (net.minecraft.client.resources.Language l : mc.getLanguageManager().getLanguages()) {
+            if (!l.getLanguageCode().equalsIgnoreCase(code)) continue;
+            mc.getLanguageManager().setCurrentLanguage(l);
+            mc.gameSettings.language = l.getLanguageCode();
+            mc.refreshResources();
+            mc.gameSettings.saveOptions();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public int[] findChatButton(String commandPrefix) {
+        Minecraft mc = mc();
+        int h = new net.minecraft.client.gui.ScaledResolution(mc).getScaledHeight();
+        for (int y = h - 120; y < h - 12; y += 2) {
+            for (int x = 2; x < 320; x += 2) {
+                String c = io.github.junjun1z.inventorytodo.mc.McImpl.chatCommandAt(x, y);
+                if (c != null && c.startsWith(commandPrefix)) return new int[] { x, y };
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean chatClick(double x, double y) {
+        // what GuiScreen.handleComponentClick does for a run-command (client commands are run there)
+        String c = io.github.junjun1z.inventorytodo.mc.McImpl.chatCommandAt(x, y);
+        if (c == null || mc().currentScreen == null) return false;
+        mc().currentScreen.sendChatMessage(c, false);
+        return true;
+    }
+
+    @Override
+    public void serverCommand(final String cmd) {
+        final net.minecraft.server.MinecraftServer server = mc().getIntegratedServer();
+        if (server == null) return;
+        server.addScheduledTask(new Runnable() {
+
+            @Override
+            public void run() {
+                server.getCommandManager().executeCommand(server, cmd);
+            }
+        });
+    }
+
+    @Override
+    public void prepareShowcase() {
+        for (String c : new String[] { "difficulty 0", "time set 1000", "weather clear 100000", "gamerule doDaylightCycle false" }) serverCommand(c);
+    }
+
+    @Override
+    public void disconnect() {
+        mc().shutdown();
+    }
 }
