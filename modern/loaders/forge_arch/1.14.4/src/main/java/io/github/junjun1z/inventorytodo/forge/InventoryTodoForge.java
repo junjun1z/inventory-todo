@@ -20,6 +20,7 @@ public class InventoryTodoForge {
         // client-only mod: never required on a server
         ModLoadingContext.get()
             .registerExtensionPoint(ExtensionPoint.DISPLAYTEST, () -> Pair.of(() -> FMLNetworkConstants.IGNORESERVERONLY, (a, b) -> true));
+        ForgeShare.init();
         if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(FMLJavaModLoadingContext.get().getModEventBus());
     }
 }

@@ -25,12 +25,13 @@ Reference: 1.20.1 Forge (phase 1). Spec: docs/SHARING-1.3.md.
 | NeoForge | 1.20.4 (20.4 payload API), 1.20.6-26.3 (RegisterPayloadHandlersEvent optional; 21.8+ client handler via RegisterClientPayloadHandlersEvent, ClientPacketDistributor) | 26.3, 1.21.11, 1.21.1, 1.20.4 PASS |
 | Forge 1.17.1-1.20.1 | SimpleChannel; 1.17.1 commands via ClientChatEvent (no client command API) | 1.17.1, 1.19.2 PASS |
 | forge7 1.20.6-26.3, forge7_srg 1.20.2/1.20.4 | ChannelBuilder.optional SimpleChannel; EB7 BUS style for 1.21.6+. Old-bus (EventBus 6) builds: ServerStartedEvent never reached our listener on Forge 52, so the share server also starts from the first server tick (ensureStarted) | 26.3, 1.21.1, 1.20.4 PASS |
+| Forge 1.14.4-1.16.5 (forge_arch) | SimpleChannel (fml.network); commands via ClientChatEvent (no client command API); 1.14/1.15 have no channel presence check: client always sends hello, server only sends to players that said hello | 1.16.5, 1.14.4 PASS |
 
 NOTE: Fabric API is a REQUIRED dependency on ALL Fabric targets (1.14.4-1.19.2 depend on "fabric", newer on
 "fabric-api"); the "need_fabric_api" message is therefore currently unreachable (kept for 1.14.4-1.16.1 code path).
 
 ## Remaining
-forge_arch 1.14-1.16, 1.12.2 rfg, oldforge 1.8.9-1.11.2, 1.7.10,
+1.12.2 rfg, oldforge 1.8.9-1.11.2, 1.7.10,
 full collectJars, MP tests, commit of families after Fabric 1.20.5+ (not yet committed!).
 
 ## Tools (scratchpad, recreate if lost)

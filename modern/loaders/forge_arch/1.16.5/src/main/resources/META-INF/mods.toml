@@ -17,11 +17,11 @@ modId = "forge"
 mandatory = true
 versionRange = "${loader_range}"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "minecraft"
 mandatory = true
 versionRange = "${mc_range}"
 ordering = "NONE"
-side = "CLIENT"
+side = "BOTH"
