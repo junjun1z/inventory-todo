@@ -260,4 +260,85 @@ public class DevPlatformImpl implements DevPlatform {
             }
         });
     }
+
+    // ---- sharing self-test
+
+    @Override
+    public void openChat() {
+        setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
+    }
+
+    @Override
+    public java.util.List<String> chatLines() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            Object chat = io.github.junjun1z.inventorytodo.mc.McImpl.chatComponent();
+            // 26.x is not obfuscated; GuiMessage moved packages in 26.2, so plain reflection
+            java.lang.reflect.Field f = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");
+            f.setAccessible(true);
+            for (Object o : (java.util.List<?>) f.get(chat))
+                out.add(0, ((net.minecraft.network.chat.Component) o.getClass().getMethod("content").invoke(o)).getString());
+        } catch (Throwable t) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("chatLines: " + t);
+        }
+        return out;
+    }
+
+    @Override
+    public boolean setLanguage(String code) {
+        Minecraft mc = mc();
+        mc.options.languageCode = code;
+        mc.getLanguageManager().setSelected(code);
+        mc.reloadResourcePacks();
+        mc.options.save();
+        return true;
+    }
+
+    @Override
+    public boolean reloading() {
+        try {
+            return call(mc(), "gui.overlay", "getOverlay") != null;
+        } catch (IllegalStateException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public int[] findChatButton(String commandPrefix) {
+        int h = mc().getWindow().getGuiScaledHeight();
+        for (int y = h - 120; y < h - 12; y += 2) {
+            for (int x = 2; x < 320; x += 2) {
+                String c = io.github.junjun1z.inventorytodo.mc.McImpl.chatCommandAt(x, y);
+                if (c != null && c.startsWith(commandPrefix)) return new int[] { x, y };
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean chatClick(double x, double y) {
+        Object screen = io.github.junjun1z.inventorytodo.mc.McImpl.currentScreen();
+        try {
+            DevInputApi in = (DevInputApi) Class.forName("io.github.junjun1z.inventorytodo.devtest.DevInput").getDeclaredConstructor().newInstance();
+            if (in.click(screen, x, y, 0)) return true;
+        } catch (Throwable t) {
+            // no loader input hook: vanilla path below
+        }
+        if (!(screen instanceof net.minecraft.client.gui.screens.Screen)) return false;
+        net.minecraft.client.gui.screens.Screen s = (net.minecraft.client.gui.screens.Screen) screen;
+        s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(io.github.junjun1z.inventorytodo.mc.McImpl.sdlButton(0), 0)), false);
+        return true;
+    }
+
+    @Override
+    public void serverCommand(String cmd) {
+        MinecraftServer server = mc().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), cmd));
+    }
+
+    @Override
+    public void disconnect() {
+        mc().stop();
+    }
 }

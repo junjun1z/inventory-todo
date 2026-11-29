@@ -94,6 +94,7 @@
   "inventorytodo.share.personal": "个人",
   "inventorytodo.share.members": "成员:",
   "inventorytodo.share.need_server_mod": "共享列表：服务器也需要安装 Inventory ToDo",
+  "inventorytodo.share.need_fabric_api": "共享列表需要 Fabric API",
   "inventorytodo.share.disabled": "此服务器已关闭共享列表",
   "inventorytodo.share.proto.server_older": "服务器的 Inventory ToDo 版本较旧，无法使用共享列表",
   "inventorytodo.share.proto.server_newer": "服务器的 Inventory ToDo 版本较新，请更新后使用共享列表",

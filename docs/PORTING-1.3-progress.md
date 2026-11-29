@@ -1,0 +1,31 @@
+# Porting 1.3 sharing to all versions - progress
+
+Reference: 1.20.1 Forge (phase 1). Spec: docs/SHARING-1.3.md.
+
+## Findings
+- Fabric API is already a REQUIRED dependency on Fabric 1.16.5+ (fabric.mod.json depends "fabric"/"fabric-api",
+  and the entrypoints use Fabric API events). Only Fabric 1.14.4 / 1.15.2 / 1.16.1 are Fabric-API-free (mixins).
+  So on 1.16.5+ sharing uses Fabric API (networking, client commands, message events) directly.
+- Fabric API client commands also catch clicked chat commands (`/invtodo _import ...`), no extra hook needed
+  (verified 26.3, 1.21.5).
+- 26.x (one source for 26.1.2/26.2/26.3): chat is Minecraft.gui.hud.getChat() (26.2+) or gui.getChat() (26.1),
+  reflective `McImpl.chatComponent()`; local lines via addClientSystemMessage; Fabric API 26.x renamed
+  playC2S/playS2C -> serverboundPlay/clientboundPlay and ClientCommandManager -> ClientCommands.
+- McImpl: `chatCommandAt(x, y)` (run-command under the mouse) + `chatClick` (runs it if ours); devtest
+  `findChatButton` uses chatCommandAt. `Commands.intercept(cmd, all)` = shared outgoing-command hook.
+- `ShareClient.noNetworkKey` = translation key shown instead of "server needs the mod" when the client has no
+  networking (`inventorytodo.share.need_fabric_api`, new key, 10 languages).
+
+## Done (built + tested)
+| family | targets | SP share test |
+| --- | --- | --- |
+| Fabric 1.20.5+ | 1.20.6, 1.21.1, 1.21.3/4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 | 26.3, 1.21.5 PASS |
+
+## Remaining
+Fabric older (1.14.4-1.20.4), NeoForge, Forge 1.17-1.20.1 (others than 1.20.1), forge7/forge7_srg,
+forge_arch 1.14-1.16, 1.12.2 rfg, oldforge 1.8.9-1.11.2, 1.7.10, full collectJars, MP tests.
+
+## Tools (scratchpad, recreate if lost)
+- addshare.py (McImpl sharing block generator), refclick.py (chatCommandAt refactor), devshare.py (devtest methods),
+  st.sh <instance> <jar> [flag] [server] (self-test runner; uses saves/invtodo_share via --world if present).
+- Test instances without a world: copy saves/invtodo_share from InvTodoTest_1.20.1_Forge (delete its data/inventorytodo).

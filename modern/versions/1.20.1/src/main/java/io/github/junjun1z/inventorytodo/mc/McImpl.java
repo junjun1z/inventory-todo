@@ -449,14 +449,14 @@ public class McImpl implements Mc {
      * handler. Returns true if the click at this position was one of ours (and runs it).
      */
     public static boolean chatClick(double mx, double my) {
+        return io.github.junjun1z.inventorytodo.share.Commands.intercept(chatCommandAt(mx, my), false);
+    }
+
+    /** The run-command of the chat text at this GUI position, or null */
+    public static String chatCommandAt(double mx, double my) {
         net.minecraft.network.chat.Style st = mc().gui.getChat().getClickedComponentStyleAt(mx, my);
-        if (st == null || st.getClickEvent() == null || st.getClickEvent().getAction() != net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND)
-            return false;
-        String v = st.getClickEvent().getValue();
-        String prefix = "/" + io.github.junjun1z.inventorytodo.share.Commands.ROOT + " _";
-        if (!v.startsWith(prefix)) return false;
-        io.github.junjun1z.inventorytodo.share.Commands.run(v.substring(io.github.junjun1z.inventorytodo.share.Commands.ROOT.length() + 2));
-        return true;
+        if (st == null || st.getClickEvent() == null || st.getClickEvent().getAction() != net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND) return null;
+        return st.getClickEvent().getValue();
     }
 
     private static String keyName(KeyMapping k) {

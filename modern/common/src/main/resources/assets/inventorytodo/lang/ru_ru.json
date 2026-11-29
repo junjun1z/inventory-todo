@@ -94,6 +94,7 @@
   "inventorytodo.share.personal": "Личный",
   "inventorytodo.share.members": "Участники:",
   "inventorytodo.share.need_server_mod": "Общие списки: на сервере нужен Inventory ToDo",
+  "inventorytodo.share.need_fabric_api": "Для общих списков нужен Fabric API",
   "inventorytodo.share.disabled": "На этом сервере общие списки отключены",
   "inventorytodo.share.proto.server_older": "Inventory ToDo на сервере старее — общие списки недоступны",
   "inventorytodo.share.proto.server_newer": "Inventory ToDo на сервере новее — обновите мод",

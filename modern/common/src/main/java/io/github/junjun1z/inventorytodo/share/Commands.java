@@ -69,6 +69,32 @@ public final class Commands {
     }
 
     /** Runs {@code /invtodo <args>} */
+    /**
+     * Outgoing command hook for versions without a client command API (or for clicked chat buttons, which skip
+     * client command handlers). {@code command} is without or with the leading slash.
+     *
+     * @param all also take normal subcommands (false: only the hidden button commands starting with "_")
+     * @return true if it was ours (it has been run and must not be sent to the server)
+     */
+    public static boolean intercept(String command, boolean all) {
+        if (command == null) return false;
+        String c = command.startsWith("/") ? command.substring(1) : command;
+        for (String root : new String[] { ROOT, ALIAS }) {
+            if (c.equalsIgnoreCase(root)) {
+                if (!all) return false;
+                run("");
+                return true;
+            }
+            if (c.length() > root.length() && c.regionMatches(true, 0, root + " ", 0, root.length() + 1)) {
+                String rest = c.substring(root.length() + 1);
+                if (!all && !rest.startsWith("_")) return false;
+                run(rest);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void run(String args) {
         try {
             dispatch(tokens(args));

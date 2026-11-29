@@ -8,8 +8,9 @@
   "contact": { "homepage": "${mod_homepage}", "sources": "${mod_homepage}", "issues": "${mod_issues}" },
   "license": "${mod_license}",
   "icon": "assets/inventorytodo/icon.png",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
+    "main": ["io.github.junjun1z.inventorytodo.fabric.FabricShare"],
     "client": ["io.github.junjun1z.inventorytodo.fabric.InventoryTodoFabric"],
     "jei_mod_plugin": ["io.github.junjun1z.inventorytodo.mc.JeiCompat"],
     "emi": ["io.github.junjun1z.inventorytodo.core.EmiEntry"],

@@ -102,6 +102,9 @@ public final class ShareClient {
     private int helloTries;
     private long nextHello;
     private boolean serverHasMod;
+
+    /** Set by loader glue when this client has no networking for shared lists (translation key of the reason) */
+    public static String noNetworkKey;
     private int serverProto;
     private boolean enabled = true;
     private int maxLists = 10, maxRows = 200;
@@ -247,6 +250,7 @@ public final class ShareClient {
     public String unavailableReason() {
         if (serverProto != 0 && serverProto != Proto.PROTO) return tr(serverProto < Proto.PROTO
             ? "inventorytodo.share.proto.server_older" : "inventorytodo.share.proto.server_newer");
+        if (!serverHasMod && noNetworkKey != null) return tr(noNetworkKey);
         if (!serverHasMod) return tr("inventorytodo.share.need_server_mod");
         if (!enabled) return tr("inventorytodo.share.disabled");
         return null;

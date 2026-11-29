@@ -94,6 +94,7 @@
   "inventorytodo.share.personal": "Personnelle",
   "inventorytodo.share.members": "Membres :",
   "inventorytodo.share.need_server_mod": "Listes partagées : le serveur doit avoir Inventory ToDo",
+  "inventorytodo.share.need_fabric_api": "Les listes partagées nécessitent Fabric API",
   "inventorytodo.share.disabled": "Les listes partagées sont désactivées sur ce serveur",
   "inventorytodo.share.proto.server_older": "L'Inventory ToDo du serveur est plus ancien : listes partagées indisponibles",
   "inventorytodo.share.proto.server_newer": "L'Inventory ToDo du serveur est plus récent : mettez à jour",

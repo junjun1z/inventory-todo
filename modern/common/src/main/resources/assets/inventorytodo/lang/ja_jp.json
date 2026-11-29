@@ -94,6 +94,7 @@
   "inventorytodo.share.personal": "個人リスト",
   "inventorytodo.share.members": "メンバー:",
   "inventorytodo.share.need_server_mod": "共有リスト: サーバーにも Inventory ToDo が必要です",
+  "inventorytodo.share.need_fabric_api": "共有リストには Fabric API が必要です",
   "inventorytodo.share.disabled": "このサーバーでは共有リストが無効です",
   "inventorytodo.share.proto.server_older": "サーバーの Inventory ToDo が古いため共有リストを使えません",
   "inventorytodo.share.proto.server_newer": "サーバーの Inventory ToDo の方が新しいです。更新すると共有リストを使えます",

@@ -57,6 +57,7 @@ public class InventoryTodoFabric implements ClientModInitializer {
                 return s.hoveredSlot;
             }
         }, addKey, hudKey));
+        FabricClientShare.init();
 
         TodoPanel panel = TodoPanel.INSTANCE;
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
