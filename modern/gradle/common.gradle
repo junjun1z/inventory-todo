@@ -88,6 +88,16 @@ jar {
     }
 }
 
+// Offline tests of the sharing logic (no Minecraft needed): ./gradlew :<target>:shareTest -Pselftest
+if (project.hasProperty('selftest')) {
+    tasks.register('shareTest', JavaExec) {
+        group = 'verification'
+        dependsOn 'classes'
+        classpath = sourceSets.main.output + sourceSets.main.compileClasspath
+        mainClass = 'io.github.junjun1z.inventorytodo.devtest.ShareLogicTest'
+    }
+}
+
 // Optional recipe viewer APIs (compile only; never required at runtime)
 dependencies {
     if (project.hasProperty('jei_api')) compileOnly "mezz.jei:jei-${mcv}-common-api:${project.property('jei_api')}"

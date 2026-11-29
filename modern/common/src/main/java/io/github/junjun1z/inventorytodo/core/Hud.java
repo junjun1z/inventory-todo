@@ -43,7 +43,9 @@ public final class Hud {
         int more = Math.max(0, rows.size() - s.hudMaxRows);
         if (more > 0) rows = rows.subList(0, s.hudMaxRows);
 
-        String title = mc.tr("inventorytodo.hud.title") + " §7" + done + "/" + store.entries.size();
+        io.github.junjun1z.inventorytodo.share.ShareClient.SharedList shared = io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE
+            .active();
+        String title = g.trim(shared != null ? shared.name : mc.tr("inventorytodo.hud.title"), 130) + " §7" + done + "/" + store.entries.size();
         int w = g.textWidth(title);
         List<String> texts = new ArrayList<>();
         List<String> counters = new ArrayList<>();

@@ -24,6 +24,13 @@ public final class Core {
     /** Called by the loader glue at the end of every client tick */
     public static void clientTick() {
         if (devTick != null) devTick.run();
+        if (mc != null) {
+            try {
+                io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE.tick();
+            } catch (Throwable t) {
+                Log.warn("Sharing tick failed", t);
+            }
+        }
     }
 
     /**
@@ -75,13 +82,18 @@ public final class Core {
             stacks.addAll(mc.containerStacks(screen));
         }
         boolean ignore = settings().ignoreDataWhenTargetHasNone;
-        for (TodoEntry e : STORE.entries) {
-            if (e.item == null) continue;
-            int n = 0;
-            for (Object s : stacks) {
-                if (!mc.isEmpty(s) && mc.countsAs(e.item, s, ignore)) n += mc.count(s);
+        if (STORE.sharedId() == null) {
+            for (TodoEntry e : STORE.entries) {
+                if (e.item == null) continue;
+                int n = 0;
+                for (Object s : stacks) {
+                    if (!mc.isEmpty(s) && mc.countsAs(e.item, s, ignore)) n += mc.count(s);
+                }
+                e.have = n;
+                e.mine = n;
             }
-            e.have = n;
         }
+        // every row of every shared list (their totals also need the other members' counts)
+        io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE.recount(stacks, ignore);
     }
 }

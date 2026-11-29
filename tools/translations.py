@@ -188,6 +188,7 @@ T["pt_BR"] = [
 # Optional extra tables with the same structure (KEYS + T) are merged when present:
 #   translations_features.py  (features shared by all versions; both outputs)
 #   translations_modern.py    (keys only the modern versions use; JSON only)
+#   translations_share.py     (sharing, 1.3; both outputs)
 # Keys starting with "!" are written as-is, others get the "inventorytodo." prefix.
 # ---------------------------------------------------------------------------
 
@@ -207,7 +208,7 @@ def _load_extra(name):
 def merged(json_mode):
     keys = list(KEYS)
     tables = {lang: list(vals) for lang, vals in T.items()}
-    for name in ["translations_features"] + (["translations_modern"] if json_mode else []):
+    for name in ["translations_features"] + (["translations_modern"] if json_mode else []) + ["translations_share"]:
         extra = _load_extra(name)
         if extra is None:
             continue

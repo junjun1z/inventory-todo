@@ -49,6 +49,10 @@ public final class Settings {
     public int hudMaxRows = 6;
     /** Hide finished rows on the HUD */
     public boolean hudHideDone = true;
+    /** Chat message when a row of a shared list is done */
+    public boolean chatOnSharedDone = false;
+    /** Players whose lists and invites are ignored */
+    public java.util.List<String> blocked = new java.util.ArrayList<>();
 
     // ---- panel state ----
     public Mode mode = Mode.FOLLOW;
@@ -84,10 +88,17 @@ public final class Settings {
         if (scope == null) scope = Scope.WORLD;
         if (hudPos == null) hudPos = HudPos.BOTTOM_RIGHT;
         if (addModifier == null) addModifier = "ALT";
+        if (blocked == null) blocked = new java.util.ArrayList<>();
         maxVisibleRows = Math.max(3, Math.min(40, maxVisibleRows));
         panelWidth = Math.max(120, Math.min(320, panelWidth));
         hudMaxRows = Math.max(1, Math.min(20, hudMaxRows));
         return this;
+    }
+
+    public boolean isBlocked(String name) {
+        if (name == null) return false;
+        for (String b : blocked) if (b.equalsIgnoreCase(name)) return true;
+        return false;
     }
 
     public void save() {

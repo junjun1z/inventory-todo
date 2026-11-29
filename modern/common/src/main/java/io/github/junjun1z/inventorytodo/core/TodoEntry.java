@@ -3,6 +3,9 @@ package io.github.junjun1z.inventorytodo.core;
 /** One row: a plain note, or an item with a goal amount. */
 public final class TodoEntry {
 
+    /** Internal row id (random, saved). Shared lists use it to address rows; never shown. */
+    public String id;
+
     /** Note text. For item rows the item name is shown when this is empty. */
     public String text = "";
     /** Goal item (count 1), or null for a note */
@@ -13,8 +16,10 @@ public final class TodoEntry {
     public int target;
     public boolean manualDone;
 
-    /** Current amount (recounted regularly, not saved) */
+    /** Current amount (recounted regularly, not saved). On a shared list: all online members together. */
     public transient int have;
+    /** My own amount (inventory + open container), not saved */
+    public transient int mine;
 
     public static TodoEntry note(String text) {
         TodoEntry e = new TodoEntry();
@@ -28,6 +33,12 @@ public final class TodoEntry {
             .copyOne(stack);
         e.target = Math.max(0, target);
         return e;
+    }
+
+    /** The id, created on first use */
+    public String id() {
+        if (id == null) id = io.github.junjun1z.inventorytodo.share.Proto.newId();
+        return id;
     }
 
     public boolean isDone() {

@@ -138,4 +138,50 @@ public interface Mc {
 
     /** Display name of the "toggle HUD" key binding, or null if unbound */
     String hudKeyName();
+
+    // ------------------------------------------------------------------ sharing (defaults: not supported yet)
+
+    /** The open screen, or null */
+    default Object currentScreen() {
+        return null;
+    }
+
+    /** My player name, or null */
+    default String playerName() {
+        return null;
+    }
+
+    /** Names of the players in the tab list (including me) */
+    default List<String> onlinePlayerNames() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * Sends a command to the server like typed in chat (without the slash), e.g. {@code msg Steve hello}.
+     *
+     * @return false if this version cannot send commands
+     */
+    default boolean sendCommand(String command) {
+        return false;
+    }
+
+    /** Shows a local chat line (legacy formatting codes allowed) */
+    default void chat(String text) {}
+
+    /**
+     * Shows a local chat line followed by clickable buttons. Each button is {label, command, hover}; the command
+     * (e.g. {@code /invtodo _import abc}) is run through {@link io.github.junjun1z.inventorytodo.share.Commands}.
+     */
+    default void chatButtons(String text, List<String[]> buttons) {
+        chat(text);
+    }
+
+    /**
+     * Sends a sharing message to the server mod.
+     *
+     * @return false if the server does not have the channel (or this version has no networking yet)
+     */
+    default boolean sendToServer(String json) {
+        return false;
+    }
 }

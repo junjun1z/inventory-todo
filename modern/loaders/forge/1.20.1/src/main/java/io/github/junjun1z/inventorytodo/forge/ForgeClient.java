@@ -4,6 +4,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -14,6 +18,10 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
 import io.github.junjun1z.inventorytodo.core.Core;
 import io.github.junjun1z.inventorytodo.core.Hud;
@@ -22,6 +30,8 @@ import io.github.junjun1z.inventorytodo.core.TodoPanel;
 import io.github.junjun1z.inventorytodo.mc.GfxImpl;
 import io.github.junjun1z.inventorytodo.mc.McImpl;
 import io.github.junjun1z.inventorytodo.mc.ScreenAccess;
+import io.github.junjun1z.inventorytodo.share.Commands;
+import io.github.junjun1z.inventorytodo.share.ShareClient;
 
 /** Client-side wiring through Forge's screen events (no mixins). */
 public final class ForgeClient {
@@ -38,7 +48,7 @@ public final class ForgeClient {
             e.register(ADD_KEY);
         });
         ReflectViewers.registerAvailable();
-        Core.init(new McImpl(FMLPaths.CONFIGDIR.get().resolve(Core.MODID), new ScreenAccess() {
+        McImpl impl = new McImpl(FMLPaths.CONFIGDIR.get().resolve(Core.MODID), new ScreenAccess() {
             @Override
             public int left(AbstractContainerScreen<?> s) {
                 return s.getGuiLeft();
@@ -58,7 +68,12 @@ public final class ForgeClient {
             public Slot hoveredSlot(AbstractContainerScreen<?> s) {
                 return s.getSlotUnderMouse();
             }
-        }, ADD_KEY, HUD_KEY));
+        }, ADD_KEY, HUD_KEY);
+        impl.serverSender = json -> {
+            var conn = Minecraft.getInstance().getConnection();
+            return conn != null && ForgeShare.sendToServer(conn.getConnection(), json);
+        };
+        Core.init(impl);
 
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener((ScreenEvent.Init.Post e) -> {
@@ -66,6 +81,11 @@ public final class ForgeClient {
         });
         bus.addListener((ScreenEvent.Closing e) -> PANEL.onScreenClosed());
         bus.addListener(EventPriority.HIGHEST, (ScreenEvent.MouseButtonPressed.Pre e) -> {
+            // our chat buttons run client commands (clicked chat commands would go to the server)
+            if (e.getScreen() instanceof ChatScreen && e.getButton() == 0 && McImpl.chatClick(e.getMouseX(), e.getMouseY())) {
+                e.setCanceled(true);
+                return;
+            }
             if (PANEL.mouseClicked(e.getScreen(), e.getMouseX(), e.getMouseY(), e.getButton())) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (ScreenEvent.MouseButtonReleased.Pre e) -> {
@@ -100,6 +120,31 @@ public final class ForgeClient {
             if (mc.player == null) return;
             if (mc.screen instanceof AbstractContainerScreen) PANEL.tick(mc.screen);
             else if (mc.screen == null) Hud.tick();
+        });
+        // whisper lines of a sent list: hidden, put together by the share client
+        bus.addListener(EventPriority.HIGH, (ClientChatReceivedEvent e) -> {
+            String sender = e.isSystem() ? null : McImpl.nameOf(e.getSender());
+            if (ShareClient.INSTANCE.onChat(e.getMessage().getString(), sender)) e.setCanceled(true);
+        });
+        bus.addListener((RegisterClientCommandsEvent e) -> {
+            for (String root : new String[] { Commands.ROOT, Commands.ALIAS }) {
+                e.getDispatcher().register(LiteralArgumentBuilder.<CommandSourceStack>literal(root)
+                    .executes(c -> {
+                        Commands.run("");
+                        return 1;
+                    })
+                    .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("args", StringArgumentType.greedyString())
+                        .suggests((c, b) -> {
+                            Commands.Completion comp = Commands.complete(b.getRemaining());
+                            SuggestionsBuilder sb = b.createOffset(b.getStart() + comp.start);
+                            for (String v : comp.values) sb.suggest(v);
+                            return sb.buildFuture();
+                        })
+                        .executes(c -> {
+                            Commands.run(StringArgumentType.getString(c, "args"));
+                            return 1;
+                        })));
+            }
         });
         bus.addListener((RenderGuiEvent.Post e) -> {
             Minecraft mc = Minecraft.getInstance();

@@ -7,11 +7,12 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 
 import io.github.junjun1z.inventorytodo.core.Core;
 
-/** Forge entry point. Client only; does nothing on a dedicated server. */
+/** Forge entry point. The panel is client only; shared lists also need the mod on the server (optional). */
 @Mod(Core.MODID)
 public class InventoryTodoForge {
 
     public InventoryTodoForge() {
+        ForgeShare.init();
         if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(FMLJavaModLoadingContext.get().getModEventBus());
     }
 }
