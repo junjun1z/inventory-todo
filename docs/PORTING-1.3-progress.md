@@ -38,8 +38,22 @@ NOTE: Fabric API is a REQUIRED dependency on ALL Fabric targets (1.14.4-1.19.2 d
 "fabric-api"); the "need_fabric_api" message is therefore currently unreachable (kept for 1.14.4-1.16.1 code path).
 
 ## Remaining
-1.12.2 rfg, oldforge 1.8.9-1.11.2, 1.7.10,
-full collectJars, MP tests, commit of families after Fabric 1.20.5+ (not yet committed!).
+- 1.7.10 (mc1.7.10/): NOT STARTED. Its TodoPanel/TodoStore/TodoEntry are a separate older implementation (1355-line
+  panel, no core/Mc layer), so the port means: copy share/* (Proto, Rows, ChatShare, Commands, ShareClient,
+  ShareServer) and adapt their Core/Mc/TodoStore/Settings references to the 1.7.10 classes (or add a small Mc-like
+  shim), give TodoEntry an id, port the panel additions from modern core/TodoPanel (selection mode, generalized
+  context menu, prompt view, list switcher, members line, tooltip breakdown, settings block list), FML event channel
+  + ClientCommandHandler like 1.12.2 (see loaders/forge_rfg/1.12.2 ForgeShare/ForgeClientShare/ForgeClient split),
+  @Mod no longer client-only, regenerate .lang with tools/translations.py (without --json). Self-test: copy
+  devtools/SelfTestMod.java into src temporarily (remove afterwards); NEI interface methods must stay explicit.
+- MP done: Fabric 26.3 (share-mp PASS, share-nomod PASS, client without the mod joins PASS), NeoForge 1.21.1
+  (share-mp PASS, share-nomod PASS, client without mod joins PASS), Forge 1.12.2 dedicated (loads on the server,
+  shared lists with Bot PASS, nomod PASS except the known pre-1.13 self-whisper/fixture limits, client without mod
+  joins PASS). Not done: Forge 1.16.5 / 1.20.1 servers.
+- Release build: ./gradlew collectJars -> 62 jars in modern/build/dist (+ the 1.7.10 jar = 63). A first parallel run
+  had transient remapJar failures on the Fabric targets; a rerun succeeded without changes.
+- Whisper send/receive between two real players on <=1.12 (self /msg is refused there, so only shared lists were
+  verified in SP).
 
 ## Tools (scratchpad, recreate if lost)
 - addshare.py (McImpl sharing block generator), refclick.py (chatCommandAt refactor), devshare.py (devtest methods),
