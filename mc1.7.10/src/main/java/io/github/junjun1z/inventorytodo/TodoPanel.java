@@ -2,8 +2,11 @@ package io.github.junjun1z.inventorytodo;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -11,10 +14,7 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
-import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.init.Items;
-import net.minecraft.inventory.Slot;
-import net.minecraft.inventory.SlotCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
@@ -26,6 +26,10 @@ import org.lwjgl.opengl.GL11;
 
 import io.github.junjun1z.inventorytodo.compat.Compat;
 import io.github.junjun1z.inventorytodo.compat.GuiUtil;
+import io.github.junjun1z.inventorytodo.core.Core;
+import io.github.junjun1z.inventorytodo.share.ChatShare;
+import io.github.junjun1z.inventorytodo.share.Proto;
+import io.github.junjun1z.inventorytodo.share.ShareClient;
 
 /**
  * The to-do panel drawn over inventory screens (any {@link GuiContainer}).
@@ -43,8 +47,11 @@ public final class TodoPanel {
     private static final int FOOTER_H = 14;
     private static final int MINI = 20;
     private static final int SEARCH_ROWS = 4;
+    private static final int MENU_ROW_H = 12;
     /** Narrowest width when docked next to the inventory (narrower screens may overlap) */
     private static final int MIN_DOCKED_W = 100;
+    private static final int MEMBERS_H = 11;
+    private static final int SEL_FOOTER_H = 41;
 
     // ---- colours ----
     private static final int C_BG = 0xE0101018;
@@ -56,17 +63,20 @@ public final class TodoPanel {
     private static final int C_TEXT = 0xFFFFFF;
     private static final int C_TEXT_DONE = 0x808080;
     private static final int C_TEXT_HINT = 0x9090A0;
+    private static final int C_TEXT_OFF = 0x707080;
+    private static final int C_SELECT = 0xFF3C78E0;
 
-    private final TodoStore store = new TodoStore();
+    private final TodoStore store = Core.store();
     private boolean uiLoaded;
 
     // ---- layout (screen coordinates, recomputed every time) ----
     private int px, py, pw, ph;
     private int listTop, rowsVisible;
     private int scroll;
+    private int screenW, screenH;
 
     // ---- dragging ----
-    private boolean dragging, dragMoved, dragFromMini;
+    private boolean dragging, dragMoved, dragFromMini, dragFromTitle;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
     // sub-pixel tracking of the real cursor every frame (smooth dragging)
     private boolean dragPolled;
@@ -76,6 +86,7 @@ public final class TodoPanel {
     // ---- row editing ----
     private GuiTextField field;
     private int editIndex = -1;
+    private TodoEntry editEntry;
     private boolean editTarget;
 
     // ---- item search ----
@@ -86,13 +97,19 @@ public final class TodoPanel {
     private String computedQuery = "";
     private long queryChangedAt;
 
+    // ---- menus, sharing: selection mode and prompts ----
+    private Menu menu;
+    private boolean selecting;
+    private final Set<TodoEntry> selected = Collections.newSetFromMap(new IdentityHashMap<TodoEntry, Boolean>());
+    private Prompt prompt;
+
     // ---- highlight after adding ----
     private int flashIndex = -1;
     private long flashUntil;
 
     private int tickCounter;
 
-    // ---- short status message in the footer ----
+    // ---- short status message above the footer ----
     private String status;
     private long statusUntil;
 
@@ -110,9 +127,17 @@ public final class TodoPanel {
         return mc().fontRenderer;
     }
 
+    private static int textW(String s) {
+        return font().getStringWidth(s);
+    }
+
     private static String tr(String key, Object... args) {
         return args.length == 0 ? StatCollector.translateToLocal(key)
             : StatCollector.translateToLocalFormatted(key, args);
+    }
+
+    private static ShareClient share() {
+        return ShareClient.INSTANCE;
     }
 
     private static boolean active(GuiContainer gui) {
@@ -125,7 +150,25 @@ public final class TodoPanel {
             uiLoaded = true;
         }
         store.ensureLoaded();
+        syncEdit();
         layout(gui);
+    }
+
+    /** Rows can change under the editor (shared lists): keep editing the same row object */
+    private void syncEdit() {
+        if (field == null || editEntry == null) return;
+        int i = indexOf(editEntry);
+        if (i < 0) {
+            unfocus(field);
+            field = null;
+            editIndex = -1;
+            editEntry = null;
+        } else editIndex = i;
+    }
+
+    private int indexOf(TodoEntry e) {
+        for (int i = 0; i < store.entries.size(); i++) if (store.entries.get(i) == e) return i;
+        return -1;
     }
 
     private static boolean inside(int mx, int my, int x, int y, int w, int h) {
@@ -133,7 +176,7 @@ public final class TodoPanel {
     }
 
     private boolean insidePanel(int mx, int my) {
-        return inside(mx, my, px, py, pw, ph);
+        return inside(mx, my, px, py, pw, ph) || (menu != null && inside(mx, my, menu.x, menu.y, menu.w, menu.h));
     }
 
     private static boolean isAddModifierDown() {
@@ -162,6 +205,8 @@ public final class TodoPanel {
 
     private void layout(GuiContainer gui) {
         int sw = gui.width, sh = gui.height;
+        screenW = sw;
+        screenH = sh;
         if (store.minimized) {
             pw = MINI;
             ph = MINI;
@@ -172,9 +217,14 @@ public final class TodoPanel {
                 int avail = GuiUtil.guiLeft(gui) - 6;
                 if (avail >= MIN_DOCKED_W) pw = Math.min(pw, avail);
             }
-            int maxRowsByScreen = Math.max(1, (sh - 8 - HEADER_H - FOOTER_H) / ROW_H);
+            int membersH = membersLine() ? MEMBERS_H : 0;
+            int footerH = footerH();
+            int maxRowsByScreen = Math.max(1, (sh - 8 - HEADER_H - membersH - footerH) / ROW_H);
             int body;
-            if (searchOpen) {
+            if (prompt != null) {
+                body = promptHeight();
+                rowsVisible = 0;
+            } else if (searchOpen) {
                 body = 16 + SEARCH_ROWS * ROW_H + 2;
                 rowsVisible = 0;
             } else {
@@ -182,7 +232,7 @@ public final class TodoPanel {
                     .max(1, Math.min(store.entries.size(), Math.min(TodoConfig.maxVisibleRows, maxRowsByScreen)));
                 body = rowsVisible * ROW_H;
             }
-            ph = HEADER_H + body + FOOTER_H;
+            ph = HEADER_H + membersH + body + footerH;
         }
 
         switch (store.mode) {
@@ -203,8 +253,17 @@ public final class TodoPanel {
         }
         px = clamp(px, 0, Math.max(0, sw - pw));
         py = clamp(py, 0, Math.max(0, sh - ph));
-        listTop = py + HEADER_H;
+        listTop = py + HEADER_H + (!store.minimized && membersLine() ? MEMBERS_H : 0);
         scroll = clamp(scroll, 0, Math.max(0, store.entries.size() - rowsVisible));
+    }
+
+    /** Members line under the header while a shared list is shown */
+    private boolean membersLine() {
+        return prompt == null && !searchOpen && share().active() != null;
+    }
+
+    private int footerH() {
+        return selecting && prompt == null && !searchOpen ? SEL_FOOTER_H : FOOTER_H;
     }
 
     private static int clamp(int v, int lo, int hi) {
@@ -220,6 +279,8 @@ public final class TodoPanel {
         BODY,
         MINI,
         HEADER,
+        TITLE,
+        MEMBERS,
         BTN_HELP,
         BTN_MODE,
         BTN_MIN,
@@ -231,9 +292,19 @@ public final class TodoPanel {
         ROW_DEL,
         BTN_ADD_TEXT,
         BTN_ADD_ITEM,
+        BTN_SHARE,
         BTN_SEARCH_CLOSE,
         SEARCH_FIELD,
-        SEARCH_RESULT
+        SEARCH_RESULT,
+        SEL_ALL,
+        SEL_SEND,
+        SEL_COPY,
+        SEL_SHARED,
+        SEL_CANCEL,
+        PROMPT_OK,
+        PROMPT_CANCEL,
+        PROMPT_FIELD,
+        MENU
     }
 
     private static final class Hit {
@@ -266,14 +337,125 @@ public final class TodoPanel {
     }
 
     private int footerY() {
-        return py + ph - FOOTER_H;
+        return py + ph - footerH();
     }
 
     private static final int ADD_TEXT_X = 3, ADD_TEXT_W = 50;
-    private static final int ADD_ITEM_X = 56, ADD_ITEM_W = 62;
+    private static final int ADD_ITEM_W = 62;
+    private static final int SHARE_BTN_W = 12;
+
+    /** One footer button */
+    private static final class Btn {
+
+        final HitType type;
+        final int x, y, w;
+        final String label;
+        final boolean enabled;
+
+        Btn(HitType type, int x, int y, int w, String label, boolean enabled) {
+            this.type = type;
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            this.label = label;
+            this.enabled = enabled;
+        }
+    }
+
+    /** Footer buttons of the current view (drawing and hit testing use the same list) */
+    private List<Btn> footerButtons() {
+        List<Btn> b = new ArrayList<>();
+        int fy = footerY();
+        if (prompt != null) {
+            row(
+                b,
+                fy + 1,
+                new HitType[] { HitType.PROMPT_OK, HitType.PROMPT_CANCEL },
+                new String[] { prompt.okLabel, tr("inventorytodo.share.btn.cancel") },
+                new boolean[] { true, true });
+        } else if (searchOpen) {
+            b.add(
+                new Btn(
+                    HitType.BTN_SEARCH_CLOSE,
+                    px + ADD_TEXT_X,
+                    fy + 1,
+                    ADD_TEXT_W,
+                    tr("inventorytodo.btn.close"),
+                    true));
+        } else if (selecting) {
+            int n = selectedRows().size();
+            boolean all = n == store.entries.size() && n > 0;
+            String allLabel = tr(all ? "inventorytodo.share.sel.none" : "inventorytodo.share.sel.all");
+            b.add(
+                new Btn(
+                    HitType.SEL_ALL,
+                    px + 3,
+                    fy + 1,
+                    Math.min(pw / 2, textW(allLabel) + 10),
+                    allLabel,
+                    !store.entries.isEmpty()));
+            row(
+                b,
+                fy + 14,
+                new HitType[] { HitType.SEL_SEND, HitType.SEL_COPY },
+                new String[] { tr("inventorytodo.share.btn.send"), tr("inventorytodo.share.btn.copy") },
+                new boolean[] { n > 0 && n <= ChatShare.MAX_ROWS, n > 0 });
+            row(
+                b,
+                fy + 27,
+                new HitType[] { HitType.SEL_SHARED, HitType.SEL_CANCEL },
+                new String[] { tr("inventorytodo.share.btn.to_shared"), tr("inventorytodo.share.btn.cancel") },
+                new boolean[] { n > 0 && share().available(), true });
+        } else {
+            String note = tr("inventorytodo.btn.addtext"), item = tr("inventorytodo.btn.additem");
+            int noteW = ADD_TEXT_W, itemW = ADD_ITEM_W;
+            int avail = pw - 3 - 3 - 2 - SHARE_BTN_W - 3;
+            if (noteW + itemW > avail) {
+                // narrow panel: share the space by the label widths
+                int nw = textW(note) + 6, iw = textW(item) + 6;
+                noteW = Math.max(16, avail * nw / Math.max(1, nw + iw));
+                itemW = avail - noteW;
+            }
+            int x = px + ADD_TEXT_X;
+            b.add(new Btn(HitType.BTN_ADD_TEXT, x, fy + 1, noteW, note, true));
+            x += noteW + 3;
+            b.add(new Btn(HitType.BTN_ADD_ITEM, x, fy + 1, itemW, item, true));
+            x += itemW + 2;
+            b.add(new Btn(HitType.BTN_SHARE, x, fy + 1, SHARE_BTN_W, "⇄", true));
+        }
+        return b;
+    }
+
+    /** Buttons filling one footer line; widths follow the label widths so short labels never get cut */
+    private void row(List<Btn> out, int y, HitType[] types, String[] labels, boolean[] enabled) {
+        int n = types.length, avail = pw - 6 - 2 * (n - 1), need = 0;
+        int[] w = new int[n];
+        for (int i = 0; i < n; i++) need += w[i] = textW(labels[i]) + 2;
+        int x = px + 3, used = 0;
+        for (int i = 0; i < n; i++) {
+            // spare room is shared equally; if the labels are too wide they shrink in proportion
+            int bw = i == n - 1 ? avail - used
+                : avail >= need ? w[i] + (avail - need) / n : w[i] * avail / Math.max(1, need);
+            out.add(new Btn(types[i], x, y, bw, labels[i], enabled[i]));
+            x += bw + 2;
+            used += bw;
+        }
+    }
+
+    /** Right edge of the last footer button on the first footer line (scroll info goes after it) */
+    private int footerInfoX() {
+        int x = px + 3;
+        for (Btn b : footerButtons()) if (b.y == footerY() + 1) x = Math.max(x, b.x + b.w + 3);
+        return x;
+    }
+
+    private boolean footerEnabled(HitType t) {
+        for (Btn b : footerButtons()) if (b.type == t) return b.enabled;
+        return false;
+    }
 
     private int counterWidth(TodoEntry e) {
-        return font().getStringWidth(counterText(e)) + 4;
+        return textW(counterText(e)) + 4;
     }
 
     private int searchCols() {
@@ -290,7 +472,8 @@ public final class TodoPanel {
     }
 
     private Hit hitTest(int mx, int my) {
-        if (!insidePanel(mx, my)) return NO_HIT;
+        if (menu != null && inside(mx, my, menu.x, menu.y, menu.w, menu.h)) return new Hit(HitType.MENU, -1);
+        if (!inside(mx, my, px, py, pw, ph)) return NO_HIT;
         if (store.minimized) return new Hit(HitType.MINI, -1);
 
         if (my < py + HEADER_H) {
@@ -298,18 +481,22 @@ public final class TodoPanel {
             if (inside(mx, my, btnModeX(), py + 1, 10, 10)) return new Hit(HitType.BTN_MODE, -1);
             if (inside(mx, my, btnHelpX(), py + 1, 10, 10)) return new Hit(HitType.BTN_HELP, -1);
             if (inside(mx, my, btnHudX(), py + 1, 10, 10)) return new Hit(HitType.BTN_HUD, -1);
+            if (mx < Math.min(btnHudX() - 2, px + 4 + textW(EnumChatFormatting.getTextWithoutFormattingCodes(title()))))
+                return new Hit(HitType.TITLE, -1);
             return new Hit(HitType.HEADER, -1);
         }
 
         int fy = footerY();
         if (my >= fy) {
-            if (searchOpen) {
-                if (inside(mx, my, px + ADD_TEXT_X, fy + 1, ADD_TEXT_W, 12))
-                    return new Hit(HitType.BTN_SEARCH_CLOSE, -1);
-            } else {
-                if (inside(mx, my, px + ADD_TEXT_X, fy + 1, ADD_TEXT_W, 12)) return new Hit(HitType.BTN_ADD_TEXT, -1);
-                if (inside(mx, my, px + ADD_ITEM_X, fy + 1, ADD_ITEM_W, 12)) return new Hit(HitType.BTN_ADD_ITEM, -1);
-            }
+            for (Btn b : footerButtons()) if (inside(mx, my, b.x, b.y, b.w, 12)) return new Hit(b.type, -1);
+            return new Hit(HitType.BODY, -1);
+        }
+
+        if (membersLine() && my < listTop) return new Hit(HitType.MEMBERS, -1);
+
+        if (prompt != null) {
+            if (prompt.field != null && inside(mx, my, prompt.fx, prompt.fy, prompt.fw, 12))
+                return new Hit(HitType.PROMPT_FIELD, -1);
             return new Hit(HitType.BODY, -1);
         }
 
@@ -362,7 +549,7 @@ public final class TodoPanel {
         int t = target > 0 ? target : Math.max(1, stack.getMaxStackSize());
         store.entries.add(TodoEntry.item(stack, t));
         recount();
-        store.saveList();
+        store.save();
         int idx = store.entries.size() - 1;
         scrollTo(idx);
         flash(idx);
@@ -384,7 +571,7 @@ public final class TodoPanel {
         if (idx < 0 || idx >= store.entries.size()) return;
         cancelEdit();
         store.entries.remove(idx);
-        store.saveList();
+        store.save();
     }
 
     private void moveEntry(int idx, int dir) {
@@ -392,41 +579,13 @@ public final class TodoPanel {
         if (idx < 0 || j < 0 || idx >= store.entries.size() || j >= store.entries.size()) return;
         cancelEdit();
         Collections.swap(store.entries, idx, j);
-        store.saveList();
+        store.save();
         scrollTo(j);
     }
 
     /** Recounts how many of each goal item you have (inventory, plus the open container if enabled) */
     private void recount() {
-        recount(mc().currentScreen instanceof GuiContainer ? (GuiContainer) mc().currentScreen : null);
-    }
-
-    private void recount(GuiContainer gui) {
-        if (mc().thePlayer == null) return;
-        ItemStack[] inv = mc().thePlayer.inventory.mainInventory;
-        List<ItemStack> extra = new ArrayList<>();
-        if (gui != null && TodoConfig.countOpenContainer
-            && !(gui instanceof GuiContainerCreative)
-            && gui.inventorySlots != null) {
-            for (Object o : gui.inventorySlots.inventorySlots) {
-                if (!(o instanceof Slot)) continue;
-                Slot slot = (Slot) o;
-                if (slot.inventory == mc().thePlayer.inventory || slot instanceof SlotCrafting) continue;
-                ItemStack s = slot.getStack();
-                if (s != null) extra.add(s);
-            }
-        }
-        for (TodoEntry e : store.entries) {
-            if (e.item == null) continue;
-            int n = 0;
-            for (ItemStack s : inv) {
-                if (s != null && countsAs(e.item, s)) n += s.stackSize;
-            }
-            for (ItemStack s : extra) {
-                if (countsAs(e.item, s)) n += s.stackSize;
-            }
-            e.have = n;
-        }
+        Core.recount(mc().currentScreen);
     }
 
     /** Adds the crafting ingredients for the item of a row (amounts for the remaining goal) */
@@ -461,7 +620,7 @@ public final class TodoPanel {
             }
         }
         recount();
-        store.saveList();
+        store.save();
         if (last >= 0) flash(last);
         showStatus(tr("inventorytodo.status.ingredients", e.displayText()));
     }
@@ -486,16 +645,7 @@ public final class TodoPanel {
     /** Recount while no screen is open (for the HUD) */
     void refreshForHud() {
         entriesForHud();
-        recount(null);
-    }
-
-    private static boolean countsAs(ItemStack target, ItemStack s) {
-        Item item = target.getItem();
-        if (s.getItem() != item) return false;
-        boolean anyMeta = target.getItemDamage() == 32767 || item.isDamageable();
-        if (!anyMeta && s.getItemDamage() != target.getItemDamage()) return false;
-        if (target.hasTagCompound()) return ItemStack.areItemStackTagsEqual(target, s);
-        return TodoConfig.ignoreNbtWhenTargetHasNone || !s.hasTagCompound();
+        Core.recount(null);
     }
 
     private static String counterText(TodoEntry e) {
@@ -510,6 +660,7 @@ public final class TodoPanel {
         if (idx < 0 || idx >= store.entries.size()) return;
         TodoEntry e = store.entries.get(idx);
         editIndex = idx;
+        editEntry = e;
         editTarget = target;
         int w = target ? 44 : Math.max(30, pw - (e.item != null ? 34 : 15) - 14);
         field = new GuiTextField(font(), 0, 0, w, 12);
@@ -521,6 +672,7 @@ public final class TodoPanel {
     }
 
     private void commitEdit() {
+        syncEdit();
         if (field == null) return;
         if (editIndex >= 0 && editIndex < store.entries.size()) {
             TodoEntry e = store.entries.get(editIndex);
@@ -540,14 +692,16 @@ public final class TodoPanel {
                     store.entries.remove(editIndex);
                 }
             }
-            store.saveList();
+            store.save();
         }
         unfocus(field);
         field = null;
         editIndex = -1;
+        editEntry = null;
     }
 
     private void cancelEdit() {
+        syncEdit();
         if (field == null) return;
         if (!editTarget && editIndex >= 0 && editIndex < store.entries.size()) {
             TodoEntry e = store.entries.get(editIndex);
@@ -555,12 +709,13 @@ public final class TodoPanel {
             if (e.item == null && (e.text == null || e.text.trim()
                 .isEmpty())) {
                 store.entries.remove(editIndex);
-                store.saveList();
+                store.save();
             }
         }
         unfocus(field);
         field = null;
         editIndex = -1;
+        editEntry = null;
     }
 
     /**
@@ -666,12 +821,418 @@ public final class TodoPanel {
     }
 
     // =====================================================================
+    // menus
+    // =====================================================================
+
+    /** One menu line: a label and what clicking it does (disabled lines are grey and do nothing) */
+    private static final class MenuItem {
+
+        final String label;
+        final Runnable run;
+        final int color;
+        final boolean enabled;
+
+        MenuItem(String label, Runnable run) {
+            this(label, run, C_TEXT, true);
+        }
+
+        MenuItem(String label, Runnable run, int color, boolean enabled) {
+            this.label = label;
+            this.run = run;
+            this.color = color;
+            this.enabled = enabled;
+        }
+
+        static MenuItem off(String label) {
+            return new MenuItem(label, null, C_TEXT_OFF, false);
+        }
+    }
+
+    private static final class Menu {
+
+        final List<MenuItem> items;
+        int x, y, w, h;
+        int scroll, visible;
+
+        Menu(List<MenuItem> items) {
+            this.items = items;
+        }
+
+        int indexAt(int mx, int my) {
+            if (mx < x || mx >= x + w || my < y + 2 || my >= y + h - 2) return -1;
+            int i = (my - y - 2) / MENU_ROW_H + scroll;
+            return i >= 0 && i < items.size() ? i : -1;
+        }
+    }
+
+    private void showMenu(List<MenuItem> items, int mx, int my) {
+        Menu m = new Menu(items);
+        int w = 60;
+        for (MenuItem it : items) w = Math.max(w, textW(it.label) + 10);
+        m.w = Math.min(w, Math.max(60, screenW - 4));
+        m.visible = Math.max(1, Math.min(items.size(), (screenH - 8) / MENU_ROW_H));
+        m.h = m.visible * MENU_ROW_H + 4;
+        m.x = Math.max(0, Math.min(mx, screenW - m.w));
+        m.y = Math.max(0, Math.min(my, screenH - m.h));
+        menu = m;
+    }
+
+    /** Row right-click: send / copy / add to a shared list */
+    private void rowMenu(int idx, int mx, int my) {
+        final TodoEntry e = store.entries.get(idx);
+        final List<TodoEntry> one = Collections.singletonList(e);
+        List<MenuItem> items = new ArrayList<>();
+        items.add(new MenuItem(tr("inventorytodo.share.menu.send_row"), () -> sendMenu(one, mx, my)));
+        items.add(new MenuItem(tr("inventorytodo.share.menu.copy_row"), () -> copyRows(one)));
+        if (share().available())
+            items.add(new MenuItem(tr("inventorytodo.share.menu.add_shared_row"), () -> toSharedMenu(one, mx, my)));
+        showMenu(items, mx, my);
+    }
+
+    // =====================================================================
+    // sharing: menus, selection mode, prompts
+    // =====================================================================
+
+    /** A small question shown in the panel body: text, optional text field, OK / Cancel in the footer */
+    private static final class Prompt {
+
+        final String text;
+        final GuiTextField field;
+        final String okLabel;
+        final Consumer<String> ok;
+        int fx, fy, fw;
+
+        Prompt(String text, GuiTextField field, String okLabel, Consumer<String> ok) {
+            this.text = text;
+            this.field = field;
+            this.okLabel = okLabel;
+            this.ok = ok;
+        }
+    }
+
+    private void ask(String text, String okLabel, Runnable ok) {
+        closeViews();
+        prompt = new Prompt(text, null, okLabel, v -> ok.run());
+    }
+
+    private void askName(String text, String initial, Consumer<String> ok) {
+        closeViews();
+        GuiTextField f = new GuiTextField(font(), 0, 0, Math.max(40, pw - 8), 12);
+        f.setMaxStringLength(Proto.MAX_NAME);
+        f.setText(initial == null ? "" : initial);
+        f.setFocused(true);
+        f.setCursorPositionEnd();
+        prompt = new Prompt(text, f, tr("inventorytodo.share.btn.ok"), ok);
+    }
+
+    private void closeViews() {
+        commitEdit();
+        closeSearch();
+        closePrompt();
+        menu = null;
+    }
+
+    private void closePrompt() {
+        if (prompt != null) unfocus(prompt.field);
+        prompt = null;
+    }
+
+    private void promptOk() {
+        Prompt p = prompt;
+        if (p == null) return;
+        String v = p.field == null ? "" : p.field.getText();
+        if (p.field != null && Proto.cleanName(v)
+            .isEmpty()) return;
+        closePrompt();
+        p.ok.accept(v);
+    }
+
+    private int promptHeight() {
+        int lines = wrap(prompt.text, pw - 8).size();
+        return 4 + lines * 10 + (prompt.field != null ? 16 : 0) + 2;
+    }
+
+    /** Word wrap (CJK text breaks anywhere) */
+    private static List<String> wrap(String text, int width) {
+        List<String> out = new ArrayList<>();
+        for (String para : text.split("\n")) {
+            StringBuilder line = new StringBuilder();
+            int i = 0;
+            while (i < para.length()) {
+                int j = i;
+                if (para.charAt(i) == ' ') j = i + 1;
+                else {
+                    while (j < para.length() && para.charAt(j) != ' ' && para.charAt(j) < 0x2e80) j++;
+                    if (j == i) j = i + 1; // one CJK character
+                }
+                String word = para.substring(i, j);
+                if (line.length() > 0 && textW(line + word) > width) {
+                    out.add(
+                        line.toString()
+                            .trim());
+                    line.setLength(0);
+                    if (word.equals(" ")) word = "";
+                }
+                while (textW(word) > width && word.length() > 1) {
+                    // a single word wider than the line: hard break
+                    int k = word.length() - 1;
+                    while (k > 1 && textW(word.substring(0, k)) > width) k--;
+                    out.add(word.substring(0, k));
+                    word = word.substring(k);
+                }
+                line.append(word);
+                i = j;
+            }
+            out.add(
+                line.toString()
+                    .trim());
+        }
+        return out;
+    }
+
+    /** Rows selected in selection mode, in list order */
+    private List<TodoEntry> selectedRows() {
+        List<TodoEntry> out = new ArrayList<>();
+        for (TodoEntry e : store.entries) if (selected.contains(e)) out.add(e);
+        return out;
+    }
+
+    private void startSelecting() {
+        closeViews();
+        selecting = true;
+        selected.clear();
+    }
+
+    private void stopSelecting() {
+        selecting = false;
+        selected.clear();
+    }
+
+    /** Footer "share" button: send / copy, import, shared lists */
+    private void shareMenu(int mx, int my) {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(new MenuItem(tr("inventorytodo.share.menu.select"), this::startSelecting));
+        items.add(new MenuItem(tr("inventorytodo.share.menu.import"), this::importClipboard));
+        items.add(new MenuItem(tr("inventorytodo.share.menu.lists"), () -> listMenu(mx, my)));
+        showMenu(items, mx, my);
+    }
+
+    /** Header title click: personal list, shared lists, invites, new shared list */
+    private void listMenu(int mx, int my) {
+        ShareClient sc = share();
+        String active = store.sharedId();
+        List<MenuItem> items = new ArrayList<>();
+        items.add(
+            new MenuItem(
+                (active == null ? "§e> " : "   ") + tr("inventorytodo.share.personal"),
+                () -> sc.switchTo(null)));
+        for (ShareClient.SharedList l : sc.lists()) {
+            String label = (l.id.equals(active) ? "§e> " : "   ") + l.name + " §7(" + l.rows.size() + ")";
+            items.add(new MenuItem(label, () -> sc.switchTo(l.id)));
+        }
+        for (ShareClient.Invite inv : sc.invites()) items.add(
+            new MenuItem(
+                "§a" + tr("inventorytodo.share.menu.invite_from", inv.name, inv.from),
+                () -> sc.reply(inv.list, true)));
+        String why = sc.unavailableReason();
+        if (why != null) items.add(MenuItem.off(why));
+        else items.add(new MenuItem(tr("inventorytodo.share.menu.new"), () -> newListMenu(mx, my)));
+        showMenu(items, mx, my);
+    }
+
+    /** New shared list: from the whole personal list or empty */
+    private void newListMenu(int mx, int my) {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(
+            new MenuItem(tr("inventorytodo.share.menu.new_all"), () -> askNewList(new ArrayList<>(store.personal))));
+        items.add(new MenuItem(tr("inventorytodo.share.menu.new_empty"), () -> askNewList(new ArrayList<>())));
+        showMenu(items, mx, my);
+    }
+
+    private void askNewList(List<TodoEntry> rows) {
+        askName(tr("inventorytodo.share.prompt.new", rows.size()), "", name -> share().create(name, rows));
+    }
+
+    /** Recipient picker for a whisper */
+    private void sendMenu(List<TodoEntry> rows, int mx, int my) {
+        if (rows.size() > ChatShare.MAX_ROWS) {
+            showStatus(tr("inventorytodo.share.send.max", ChatShare.MAX_ROWS));
+            return;
+        }
+        List<MenuItem> items = new ArrayList<>();
+        for (String name : share().recipients()) items.add(new MenuItem(name, () -> {
+            String err = share().sendTo(name, rows);
+            showStatus(err != null ? err : tr("inventorytodo.share.send.queued", name));
+            if (err == null) stopSelecting();
+        }));
+        if (items.isEmpty()) items.add(MenuItem.off(tr("inventorytodo.share.menu.no_players")));
+        showMenu(items, mx, my);
+    }
+
+    private void copyRows(List<TodoEntry> rows) {
+        share().copy(rows);
+        showStatus(tr("inventorytodo.share.copied", rows.size()));
+        stopSelecting();
+    }
+
+    /** Target picker: another shared list or a new one */
+    private void toSharedMenu(List<TodoEntry> rows, int mx, int my) {
+        ShareClient sc = share();
+        String why = sc.unavailableReason();
+        List<MenuItem> items = new ArrayList<>();
+        if (why != null) items.add(MenuItem.off(why));
+        else {
+            for (ShareClient.SharedList l : sc.lists()) {
+                if (l.id.equals(store.sharedId())) continue;
+                items.add(new MenuItem(l.name + " §7(" + l.rows.size() + ")", () -> {
+                    sc.addRows(l.id, rows);
+                    stopSelecting();
+                }));
+            }
+            items.add(new MenuItem(tr("inventorytodo.share.menu.new"), () -> {
+                stopSelecting();
+                askNewList(rows);
+            }));
+        }
+        showMenu(items, mx, my);
+    }
+
+    private void importClipboard() {
+        String[] err = new String[1];
+        com.google.gson.JsonArray rows = share().readClipboard(err);
+        if (rows == null) {
+            showStatus(err[0]);
+            return;
+        }
+        ask(tr("inventorytodo.share.prompt.import", rows.size()), tr("inventorytodo.share.btn.add"), () -> {
+            int n = share().importRows(rows);
+            showStatus(tr("inventorytodo.share.import.done", n));
+        });
+    }
+
+    /** Members line click: invite, remove, leave, rename, transfer, disband */
+    private void membersMenu(int mx, int my) {
+        ShareClient sc = share();
+        ShareClient.SharedList l = sc.active();
+        if (l == null) return;
+        boolean owner = l.isOwner(
+            Core.mc()
+                .playerName());
+        List<MenuItem> items = new ArrayList<>();
+        items.add(new MenuItem(tr("inventorytodo.share.menu.invite"), () -> {
+            List<String> names = new ArrayList<>();
+            for (String p : sc.moddedPlayers()) if (!l.hasMember(p)) names.add(p);
+            pick(names, "inventorytodo.share.menu.no_mod_players", p -> sc.invite(l.id, p), mx, my);
+        }));
+        if (owner) items.add(
+            new MenuItem(
+                tr("inventorytodo.share.menu.kick"),
+                () -> pick(
+                    others(l),
+                    "inventorytodo.share.menu.no_members",
+                    p -> ask(
+                        tr("inventorytodo.share.prompt.kick", p, l.name),
+                        tr("inventorytodo.share.btn.kick"),
+                        () -> sc.kick(l.id, p)),
+                    mx,
+                    my)));
+        items.add(
+            new MenuItem(
+                tr("inventorytodo.share.menu.leave"),
+                () -> ask(
+                    tr(
+                        l.members.size() <= 1 ? "inventorytodo.share.prompt.leave_last"
+                            : "inventorytodo.share.prompt.leave",
+                        l.name),
+                    tr("inventorytodo.share.btn.leave"),
+                    () -> sc.leave(l.id))));
+        if (owner) {
+            items.add(
+                new MenuItem(
+                    tr("inventorytodo.share.menu.rename"),
+                    () -> askName(tr("inventorytodo.share.prompt.rename"), l.name, n -> sc.rename(l.id, n))));
+            items.add(
+                new MenuItem(
+                    tr("inventorytodo.share.menu.owner"),
+                    () -> pick(
+                        others(l),
+                        "inventorytodo.share.menu.no_members",
+                        p -> ask(
+                            tr("inventorytodo.share.prompt.owner", p, l.name),
+                            tr("inventorytodo.share.btn.ok"),
+                            () -> sc.transfer(l.id, p)),
+                        mx,
+                        my)));
+            items.add(
+                new MenuItem(
+                    tr("inventorytodo.share.menu.disband"),
+                    () -> ask(
+                        tr("inventorytodo.share.prompt.disband", l.name),
+                        tr("inventorytodo.share.btn.disband"),
+                        () -> sc.disband(l.id)),
+                    0xFF8080,
+                    true));
+        }
+        showMenu(items, mx, my);
+    }
+
+    private static List<String> others(ShareClient.SharedList l) {
+        List<String> out = new ArrayList<>();
+        String me = Core.mc()
+            .playerName();
+        for (ShareClient.Member m : l.members) if (!m.name.equalsIgnoreCase(me)) out.add(m.name);
+        return out;
+    }
+
+    private void pick(List<String> names, String emptyKey, Consumer<String> then, int mx, int my) {
+        List<MenuItem> items = new ArrayList<>();
+        for (String n : names) items.add(new MenuItem(n, () -> then.accept(n)));
+        if (items.isEmpty()) items.add(MenuItem.off(tr(emptyKey)));
+        showMenu(items, mx, my);
+    }
+
+    /** Header title: list name for shared lists */
+    private String title() {
+        return titleFit(Integer.MAX_VALUE);
+    }
+
+    /** The title cut to a width: a long list name is shortened, the count stays visible */
+    private String titleFit(int width) {
+        ShareClient.SharedList l = share().active();
+        int done = store.entries.size() - remainingCount();
+        String name = l != null ? l.name : tr("inventorytodo.title");
+        String count = " " + EnumChatFormatting.GRAY + done + "/" + store.entries.size();
+        if (textW(name + count) > width) {
+            int room = Math.max(0, width - textW(count) - textW("..."));
+            name = font().trimStringToWidth(name, room) + "...";
+        }
+        return name + count;
+    }
+
+    /** "Members: a ●, b ○" */
+    private static String membersText(ShareClient.SharedList l) {
+        StringBuilder sb = new StringBuilder(tr("inventorytodo.share.members")).append(' ');
+        for (int i = 0; i < l.members.size(); i++) {
+            ShareClient.Member m = l.members.get(i);
+            if (i > 0) sb.append("§7, ");
+            sb.append(m.online ? "§f" : "§7")
+                .append(m.name)
+                .append(m.online ? " §a●" : " §8○");
+        }
+        return sb.toString();
+    }
+
+    // =====================================================================
     // input (called by the frontends)
     // =====================================================================
 
     /** @return true if the key was used (and must not reach the screen) */
     public boolean keyTyped(GuiContainer gui, char c, int key) {
         if (!active(gui)) return false;
+        if (menu != null && key == Keyboard.KEY_ESCAPE) {
+            menu = null;
+            return true;
+        }
         if (field != null) {
             if (key == Keyboard.KEY_ESCAPE) {
                 cancelEdit();
@@ -681,6 +1242,17 @@ public final class TodoPanel {
                 field.textboxKeyTyped(c, key);
             }
             return true; // swallow every key while typing ("e" must not close the inventory)
+        }
+        if (prompt != null) {
+            if (key == Keyboard.KEY_ESCAPE) closePrompt();
+            else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) promptOk();
+            else if (prompt.field != null) prompt.field.textboxKeyTyped(c, key);
+            else return false;
+            return true;
+        }
+        if (selecting && key == Keyboard.KEY_ESCAPE) {
+            stopSelecting();
+            return true;
         }
         if (searchOpen && searchField != null && searchField.isFocused()) {
             if (key == Keyboard.KEY_ESCAPE) {
@@ -720,14 +1292,50 @@ public final class TodoPanel {
 
     /** True while a text field has focus */
     public boolean isTyping() {
-        return field != null || (searchOpen && searchField != null && searchField.isFocused());
+        return field != null || (prompt != null && prompt.field != null)
+            || (searchOpen && searchField != null && searchField.isFocused());
     }
 
     /** @return true if the click was used (and must not reach the screen) */
     public boolean mouseClicked(GuiContainer gui, int mx, int my, int button) {
         if (!active(gui)) return false;
         prepare(gui);
+
+        if (menu != null) {
+            int i = menu.indexAt(mx, my);
+            Menu m = menu;
+            menu = null;
+            if (i >= 0 && m.items.get(i).enabled && m.items.get(i).run != null) {
+                try {
+                    m.items.get(i).run.run();
+                } catch (Throwable t) {
+                    InventoryTodo.LOG.error("Menu action failed", t);
+                }
+            }
+            return true;
+        }
+
         Hit h = hitTest(mx, my);
+
+        if (prompt != null) {
+            if (h.type == HitType.NONE) return false;
+            if (h.type == HitType.PROMPT_OK) promptOk();
+            else if (h.type == HitType.PROMPT_CANCEL) closePrompt();
+            else if (h.type == HitType.PROMPT_FIELD && prompt.field != null) prompt.field.mouseClicked(mx, my, button);
+            else if (button == 0 && (h.type == HitType.HEADER || h.type == HitType.TITLE))
+                startDrag(gui, mx, my, false, false);
+            return true;
+        }
+
+        if (selecting && h.index >= 0
+            && (h.type == HitType.ROW_CHECK || h.type == HitType.ROW_ICON
+                || h.type == HitType.ROW_TEXT
+                || h.type == HitType.ROW_COUNT
+                || h.type == HitType.ROW_DEL)) {
+            TodoEntry e = store.entries.get(h.index);
+            if (!selected.remove(e)) selected.add(e);
+            return true;
+        }
 
         // clicking elsewhere while editing saves the edit
         if (field != null) {
@@ -765,21 +1373,31 @@ public final class TodoPanel {
         switch (h.type) {
             case MINI:
             case HEADER:
-                if (button == 0) {
-                    dragging = true;
-                    dragMoved = false;
-                    dragFromMini = h.type == HitType.MINI;
-                    dragStartX = mx;
-                    dragStartY = my;
-                    dragOffX = mx - px;
-                    dragOffY = my - py;
-                    dragPolled = false;
-                    dragFracX = dragFracY = 0f;
-                    dragLastRawX = rawMouseX(gui);
-                    dragLastRawY = rawMouseY(gui);
-                    dragGrabX = dragLastRawX - px;
-                    dragGrabY = dragLastRawY - py;
-                }
+            case TITLE:
+                if (button == 0) startDrag(gui, mx, my, h.type == HitType.MINI, h.type == HitType.TITLE);
+                else if (button == 1 && h.type == HitType.TITLE) listMenu(mx, my);
+                break;
+            case MEMBERS:
+                membersMenu(mx, my);
+                break;
+            case BTN_SHARE:
+                shareMenu(mx, my);
+                break;
+            case SEL_ALL:
+                if (selectedRows().size() == store.entries.size()) selected.clear();
+                else selected.addAll(store.entries);
+                break;
+            case SEL_SEND:
+                if (footerEnabled(HitType.SEL_SEND)) sendMenu(selectedRows(), mx, my);
+                break;
+            case SEL_COPY:
+                if (footerEnabled(HitType.SEL_COPY)) copyRows(selectedRows());
+                break;
+            case SEL_SHARED:
+                if (!selectedRows().isEmpty()) toSharedMenu(selectedRows(), mx, my);
+                break;
+            case SEL_CANCEL:
+                stopSelecting();
                 break;
             case BTN_MODE:
                 store.mode = TodoStore.Mode.values()[(store.mode.ordinal() + 1) % TodoStore.Mode.values().length];
@@ -795,13 +1413,14 @@ public final class TodoPanel {
             case BTN_MIN:
                 commitEdit();
                 closeSearch();
+                stopSelecting();
                 store.minimized = true;
                 store.saveUi();
                 break;
             case ROW_CHECK: {
                 TodoEntry e = store.entries.get(h.index);
                 e.manualDone = !e.manualDone;
-                store.saveList();
+                store.save();
                 break;
             }
             case ROW_ICON: {
@@ -816,6 +1435,7 @@ public final class TodoPanel {
             }
             case ROW_TEXT:
                 if (button == 0) startEdit(h.index, false);
+                else if (button == 1) rowMenu(h.index, mx, my);
                 break;
             case ROW_COUNT:
                 if (button == 0) startEdit(h.index, true);
@@ -823,7 +1443,7 @@ public final class TodoPanel {
                     // right-click: set the goal to the amount you have now
                     TodoEntry e = store.entries.get(h.index);
                     e.target = Math.max(1, e.have);
-                    store.saveList();
+                    store.save();
                 }
                 break;
             case ROW_DEL:
@@ -835,6 +1455,7 @@ public final class TodoPanel {
                 startEdit(store.entries.size() - 1, false);
                 break;
             case BTN_ADD_ITEM:
+                stopSelecting();
                 openSearch();
                 break;
             case BTN_SEARCH_CLOSE:
@@ -860,9 +1481,27 @@ public final class TodoPanel {
         return true; // clicks on the panel never reach the screen (prevents dropping items by accident)
     }
 
+    private void startDrag(GuiContainer gui, int mx, int my, boolean fromMini, boolean fromTitle) {
+        dragging = true;
+        dragMoved = false;
+        dragFromMini = fromMini;
+        dragFromTitle = fromTitle;
+        dragStartX = mx;
+        dragStartY = my;
+        dragOffX = mx - px;
+        dragOffY = my - py;
+        dragPolled = false;
+        dragFracX = dragFracY = 0f;
+        dragLastRawX = rawMouseX(gui);
+        dragLastRawY = rawMouseY(gui);
+        dragGrabX = dragLastRawX - px;
+        dragGrabY = dragLastRawY - py;
+    }
+
     public void mouseUp(GuiContainer gui, int mx, int my, int button) {
         if (!dragging) return;
         dragging = false;
+        boolean titleClick = dragFromTitle && !dragMoved;
         if (dragFracX >= 0.5f) store.freeX++;
         if (dragFracY >= 0.5f) store.freeY++;
         dragFracX = dragFracY = 0f;
@@ -872,6 +1511,8 @@ public final class TodoPanel {
             store.minimized = false;
             store.saveUi();
         }
+        // a click on the title (no drag): list switcher
+        if (titleClick && prompt == null) listMenu(mx, my);
     }
 
     /**
@@ -881,7 +1522,12 @@ public final class TodoPanel {
     public boolean mouseScrolled(GuiContainer gui, int mx, int my, int dir) {
         if (!active(gui)) return false;
         prepare(gui);
+        if (menu != null) {
+            menu.scroll = clamp(menu.scroll - dir, 0, Math.max(0, menu.items.size() - menu.visible));
+            return true;
+        }
         if (!insidePanel(mx, my) || store.minimized) return false;
+        if (prompt != null) return true;
         if (searchOpen) {
             int cols = searchCols();
             int totalRows = (results.size() + cols - 1) / cols;
@@ -889,14 +1535,14 @@ public final class TodoPanel {
             return true;
         }
         Hit h = hitTest(mx, my);
-        if (h.type == HitType.ROW_COUNT) {
+        if (h.type == HitType.ROW_COUNT && !selecting) {
             TodoEntry e = store.entries.get(h.index);
             int mult = GuiScreen.isCtrlKeyDown() ? 64 : (GuiScreen.isShiftKeyDown() ? 16 : 1);
             e.target = clamp(e.target + dir * mult, 0, 999_999_999);
-            store.saveList();
+            store.save();
             return true;
         }
-        if (GuiScreen.isShiftKeyDown() && h.index >= 0) {
+        if (GuiScreen.isShiftKeyDown() && h.index >= 0 && !selecting) {
             moveEntry(h.index, -dir); // Shift + wheel: reorder
             return true;
         }
@@ -927,7 +1573,8 @@ public final class TodoPanel {
     private void pollDrag(GuiContainer gui) {
         if (!dragging) return;
         if (!Mouse.isButtonDown(0)) {
-            // the release happened somewhere we did not see it
+            // the release happened somewhere we did not see it (no title click menu here)
+            dragFromTitle = false;
             mouseUp(gui, 0, 0, 0);
             return;
         }
@@ -958,6 +1605,7 @@ public final class TodoPanel {
         if (++tickCounter % 5 == 0) recount();
         if (field != null) field.updateCursorCounter();
         if (searchField != null) searchField.updateCursorCounter();
+        if (prompt != null && prompt.field != null) prompt.field.updateCursorCounter();
     }
 
     /** A container screen was opened (or resized) */
@@ -973,6 +1621,9 @@ public final class TodoPanel {
     public void onGuiClosed() {
         commitEdit();
         closeSearch();
+        closePrompt();
+        menu = null;
+        stopSelecting();
         dragging = false;
         dragFracX = dragFracY = 0f;
     }
@@ -1016,10 +1667,11 @@ public final class TodoPanel {
         return true;
     }
 
-    /** True if the rectangle overlaps the panel */
+    /** True if the rectangle overlaps the panel (or an open menu) */
     public boolean overlaps(GuiContainer gui, int x, int y, int w, int h) {
         if (!active(gui)) return false;
         prepare(gui);
+        if (menu != null && x < menu.x + menu.w && x + w > menu.x && y < menu.y + menu.h && y + h > menu.y) return true;
         return x < px + pw && x + w > px && y < py + ph && y + h > py;
     }
 
@@ -1028,6 +1680,7 @@ public final class TodoPanel {
         List<String> tip = new ArrayList<>();
         if (!active(gui)) return tip;
         prepare(gui);
+        if (menu != null) return tip;
         Hit h = hitTest(mx, my);
         switch (h.type) {
             case MINI:
@@ -1070,11 +1723,28 @@ public final class TodoPanel {
             case HEADER:
                 tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.tip.drag"));
                 break;
+            case TITLE:
+                tip.add(tr("inventorytodo.share.tip.title"));
+                tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.tip.drag"));
+                break;
+            case MEMBERS: {
+                ShareClient.SharedList l = share().active();
+                if (l == null) break;
+                tip.add(l.name);
+                for (ShareClient.Member m : l.members) tip.add(
+                    (m.online ? "§a● §f" : "§8○ §7") + m.name
+                        + (m.owner ? " §e" + tr("inventorytodo.share.tip.owner") : ""));
+                tip.add(EnumChatFormatting.DARK_GRAY + tr("inventorytodo.share.tip.members"));
+                break;
+            }
             case ROW_CHECK:
-                tip.add(tr("inventorytodo.tip.check"));
+                tip.add(tr(selecting ? "inventorytodo.share.tip.select_row" : "inventorytodo.tip.check"));
                 break;
             case ROW_DEL:
-                tip.add(tr("inventorytodo.tip.delete"));
+                if (!selecting) tip.add(tr("inventorytodo.tip.delete"));
+                break;
+            case ROW_TEXT:
+                if (selecting) tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.share.tip.select_row"));
                 break;
             case BTN_ADD_TEXT:
                 tip.add(tr("inventorytodo.tip.addtext"));
@@ -1083,6 +1753,34 @@ public final class TodoPanel {
                 tip.add(tr("inventorytodo.tip.additem"));
                 tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.tip.additem.desc", modifierName()));
                 if (hasRecipeViewer()) tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.tip.additem.drop"));
+                break;
+            case BTN_SHARE:
+                tip.add(tr("inventorytodo.share.tip.share"));
+                tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.share.tip.share.desc"));
+                break;
+            case SEL_ALL:
+                tip.add(tr("inventorytodo.share.tip.sel_all"));
+                break;
+            case SEL_SEND: {
+                int n = selectedRows().size();
+                tip.add(tr("inventorytodo.share.tip.send"));
+                if (n > ChatShare.MAX_ROWS)
+                    tip.add(EnumChatFormatting.RED + tr("inventorytodo.share.send.max", ChatShare.MAX_ROWS));
+                else tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.share.tip.send.desc"));
+                break;
+            }
+            case SEL_COPY:
+                tip.add(tr("inventorytodo.share.tip.copy"));
+                tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.share.tip.copy.desc"));
+                break;
+            case SEL_SHARED: {
+                tip.add(tr("inventorytodo.share.tip.to_shared"));
+                String why = share().unavailableReason();
+                if (why != null) tip.add(EnumChatFormatting.RED + why);
+                break;
+            }
+            case SEL_CANCEL:
+                tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.share.tip.cancel"));
                 break;
             case SEARCH_FIELD:
                 tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.tip.search"));
@@ -1102,12 +1800,17 @@ public final class TodoPanel {
         List<String> tip = new ArrayList<>();
         if (!active(gui)) return tip;
         prepare(gui);
-        if (!insidePanel(mx, my)) return tip;
+        if (!insidePanel(mx, my) || menu != null) return tip;
         Hit h = hitTest(mx, my);
         if (!searchOpen && h.index >= 0 && h.index < store.entries.size()) {
             TodoEntry e = store.entries.get(h.index);
             if (e.item != null) {
-                tip.add(
+                if (selecting) {
+                    tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.share.tip.select_row"));
+                    return tip;
+                }
+                if (store.sharedId() != null) tip.add(EnumChatFormatting.AQUA + share().breakdown(e));
+                else tip.add(
                     EnumChatFormatting.AQUA
                         + tr("inventorytodo.tip.progress", e.have, e.target > 0 ? String.valueOf(e.target) : "-"));
                 if (hasRecipeViewer()) tip.add(EnumChatFormatting.DARK_GRAY + tr("inventorytodo.tip.row.icon"));
@@ -1142,8 +1845,11 @@ public final class TodoPanel {
             if (dragging) GL11.glTranslatef(dragFracX, dragFracY, 0f);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
-            if (store.minimized) drawMini(mx, my);
-            else drawPanel(mx, my);
+            // hover effects are off while a menu is open
+            int hx = menu != null ? -1000 : mx, hy = menu != null ? -1000 : my;
+            if (store.minimized) drawMini(hx, hy);
+            else drawPanel(hx, hy);
+            if (menu != null) drawMenu(menu, mx, my);
         } catch (Throwable t) {
             InventoryTodo.LOG.error("Error while drawing the panel", t);
         } finally {
@@ -1154,7 +1860,7 @@ public final class TodoPanel {
     }
 
     private void drawMini(int mx, int my) {
-        boolean hover = insidePanel(mx, my);
+        boolean hover = inside(mx, my, px, py, pw, ph);
         Gui.drawRect(px, py, px + MINI, py + MINI, C_BORDER);
         Gui.drawRect(px + 1, py + 1, px + MINI - 1, py + MINI - 1, hover ? C_BTN_HOVER : C_HEADER);
         drawItem(px + 2, py + 2, new ItemStack(Items.writable_book));
@@ -1162,7 +1868,7 @@ public final class TodoPanel {
         if (rem > 0) {
             String s = String.valueOf(rem);
             GL11.glTranslatef(0, 0, 300);
-            font().drawStringWithShadow(s, px + MINI - 1 - font().getStringWidth(s), py + MINI - 9, 0xFFFF55);
+            font().drawStringWithShadow(s, px + MINI - 1 - textW(s), py + MINI - 9, 0xFFFF55);
             GL11.glTranslatef(0, 0, -300);
         }
     }
@@ -1175,9 +1881,7 @@ public final class TodoPanel {
         Gui.drawRect(px, py, px + pw, py + HEADER_H, C_HEADER);
 
         // header
-        int done = store.entries.size() - remainingCount();
-        String title = tr("inventorytodo.title") + " " + EnumChatFormatting.GRAY + done + "/" + store.entries.size();
-        fr.drawStringWithShadow(fr.trimStringToWidth(title, pw - 52), px + 3, py + 2, C_TEXT);
+        fr.drawStringWithShadow(fr.trimStringToWidth(titleFit(pw - 52), pw - 52), px + 3, py + 2, C_TEXT);
         drawButton(btnHudX(), py + 1, 10, 10, tr("inventorytodo.btn.hud.short"), mx, my);
         if (TodoConfig.hudEnabled) Gui.drawRect(btnHudX() + 1, py + 10, btnHudX() + 9, py + 11, 0xFF55FF55);
         drawButton(btnHelpX(), py + 1, 10, 10, "?", mx, my);
@@ -1193,32 +1897,82 @@ public final class TodoPanel {
             my);
         drawButton(btnMinX(), py + 1, 10, 10, "_", mx, my);
 
-        if (searchOpen) drawSearch(mx, my);
+        if (membersLine()) drawMembers(mx, my);
+        if (prompt != null) drawPrompt();
+        else if (searchOpen) drawSearch(mx, my);
         else drawRows(mx, my);
 
         // footer
         int fy = footerY();
         Gui.drawRect(px, fy, px + pw, fy + 1, 0x60FFFFFF);
-        if (searchOpen) {
-            drawButton(px + ADD_TEXT_X, fy + 1, ADD_TEXT_W, 12, tr("inventorytodo.btn.close"), mx, my);
-            String info = results.isEmpty() ? "" : tr("inventorytodo.search.count", results.size());
-            fr.drawString(info, px + pw - 3 - fr.getStringWidth(info), fy + 3, C_TEXT_HINT);
+        for (Btn b : footerButtons()) drawButton(b.x, b.y, b.w, 12, b.label, mx, my, b.enabled);
+        String info;
+        int infoCol = C_TEXT_HINT;
+        if (prompt != null) {
+            info = "";
+        } else if (searchOpen) {
+            info = results.isEmpty() ? "" : tr("inventorytodo.search.count", results.size());
+        } else if (selecting) {
+            int n = selectedRows().size();
+            info = n + " / " + store.entries.size();
+            if (n > ChatShare.MAX_ROWS) infoCol = 0xFF7777;
         } else {
-            drawButton(px + ADD_TEXT_X, fy + 1, ADD_TEXT_W, 12, tr("inventorytodo.btn.addtext"), mx, my);
-            drawButton(px + ADD_ITEM_X, fy + 1, ADD_ITEM_W, 12, tr("inventorytodo.btn.additem"), mx, my);
-            if (status != null && System.currentTimeMillis() < statusUntil) {
-                // drawn just above the footer so the buttons do not cut it off
-                String s = fr.trimStringToWidth(status, pw - 6);
-                Gui.drawRect(px, fy - 11, px + pw, fy, 0xE0303050);
-                fr.drawStringWithShadow(s, px + 3, fy - 10, 0xFFFF80);
-            }
-            if (store.entries.size() > rowsVisible) {
-                String s = (scroll + 1) + "-"
-                    + Math.min(store.entries.size(), scroll + rowsVisible)
-                    + "/"
-                    + store.entries.size();
-                fr.drawString(s, px + pw - 3 - fr.getStringWidth(s), fy + 3, C_TEXT_HINT);
-            }
+            info = store.entries.size() > rowsVisible
+                ? (scroll + 1) + "-" + Math.min(store.entries.size(), scroll + rowsVisible) + "/" + store.entries.size()
+                : "";
+        }
+        String msg = status != null && System.currentTimeMillis() < statusUntil ? status : null;
+        if (msg == null && selecting && prompt == null && selectedRows().size() > ChatShare.MAX_ROWS)
+            msg = tr("inventorytodo.share.sel.max_hint", ChatShare.MAX_ROWS);
+        if (msg != null && !searchOpen && prompt == null) {
+            // drawn just above the footer so the buttons do not cut it off (wrapped, up to 3 lines)
+            List<String> lines = wrap(msg, Math.max(20, pw - 6));
+            if (lines.size() > 3) lines = lines.subList(0, 3);
+            int top = fy - 2 - lines.size() * 10;
+            Gui.drawRect(px, top, px + pw, fy, 0xF0303050);
+            for (int i = 0; i < lines.size(); i++)
+                fr.drawStringWithShadow(lines.get(i), px + 3, top + 2 + i * 10, 0xFFFF80);
+        }
+        if (!info.isEmpty() && px + pw - 3 - textW(info) >= footerInfoX()) {
+            fr.drawString(info, px + pw - 3 - textW(info), fy + 3, infoCol);
+        }
+    }
+
+    private void drawMembers(int mx, int my) {
+        ShareClient.SharedList l = share().active();
+        if (l == null) return;
+        FontRenderer fr = font();
+        int y = py + HEADER_H;
+        if (inside(mx, my, px, y, pw, MEMBERS_H)) Gui.drawRect(px, y, px + pw, y + MEMBERS_H, C_ROW_HOVER);
+        Gui.drawRect(px, y + MEMBERS_H - 1, px + pw, y + MEMBERS_H, 0x30FFFFFF);
+        String text = membersText(l);
+        String shown = fr.trimStringToWidth(text, pw - 6);
+        if (shown.length() < text.length())
+            shown = fr.trimStringToWidth(text, Math.max(0, pw - 6 - textW("..."))) + "§7...";
+        fr.drawString(shown, px + 3, y + 1, C_TEXT_HINT);
+    }
+
+    private void drawPrompt() {
+        FontRenderer fr = font();
+        int y = listTop + 4;
+        for (String line : wrap(prompt.text, pw - 8)) {
+            fr.drawStringWithShadow(line, px + 4, y, C_TEXT);
+            y += 10;
+        }
+        if (prompt.field != null) {
+            prompt.fx = px + 4;
+            prompt.fy = y + 1;
+            prompt.fw = pw - 8;
+            prompt.field.xPosition = prompt.fx;
+            prompt.field.yPosition = prompt.fy;
+            prompt.field.drawTextBox();
+            if (prompt.field.getText()
+                .isEmpty())
+                fr.drawString(
+                    fr.trimStringToWidth(tr("inventorytodo.share.prompt.name_hint"), prompt.fw - 8),
+                    prompt.fx + 4,
+                    prompt.fy + 2,
+                    C_TEXT_HINT);
         }
     }
 
@@ -1242,8 +1996,21 @@ public final class TodoPanel {
             }
             if (r > 0) Gui.drawRect(px + 2, ry, px + pw - 2, ry + 1, 0x18FFFFFF);
             int cx = px + 4, cy = ry + 5;
-            Gui.drawRect(cx, cy, cx + 8, cy + 8, 0xFFA0A0B0);
-            Gui.drawRect(cx + 1, cy + 1, cx + 7, cy + 7, e.isDone() ? 0xFF3CB043 : 0xFF202028);
+            if (selecting) {
+                boolean sel = selected.contains(e);
+                Gui.drawRect(cx - 1, cy - 1, cx + 9, cy + 9, 0xFFE0E0F0);
+                Gui.drawRect(cx, cy, cx + 8, cy + 8, sel ? C_SELECT : 0xFF202028);
+                if (sel) {
+                    // tick mark
+                    Gui.drawRect(cx + 1, cy + 4, cx + 3, cy + 6, 0xFFFFFFFF);
+                    Gui.drawRect(cx + 3, cy + 5, cx + 4, cy + 7, 0xFFFFFFFF);
+                    Gui.drawRect(cx + 4, cy + 2, cx + 5, cy + 6, 0xFFFFFFFF);
+                    Gui.drawRect(cx + 5, cy + 1, cx + 7, cy + 3, 0xFFFFFFFF);
+                }
+            } else {
+                Gui.drawRect(cx, cy, cx + 8, cy + 8, 0xFFA0A0B0);
+                Gui.drawRect(cx + 1, cy + 1, cx + 7, cy + 7, e.isDone() ? 0xFF3CB043 : 0xFF202028);
+            }
             if (e.item != null) drawItem(px + 15, ry + 1, e.item);
         }
         GL11.glDisable(GL11.GL_LIGHTING);
@@ -1260,7 +2027,7 @@ public final class TodoPanel {
             int right = px + pw - 12;
             if (e.item != null) {
                 String ct = counterText(e);
-                int cw = fr.getStringWidth(ct);
+                int cw = textW(ct);
                 int col = e.target > 0 && e.have >= e.target ? 0x55FF55 : (e.have > 0 ? 0xFFFF55 : 0xFF7777);
                 if (!(field != null && editTarget && editIndex == i)) {
                     fr.drawStringWithShadow(ct, right - cw - 2, ry + 5, col);
@@ -1279,13 +2046,14 @@ public final class TodoPanel {
             String text = e.displayText();
             String shown = fr.trimStringToWidth(text, Math.max(0, right - tx));
             if (shown.length() < text.length()) {
-                shown = fr.trimStringToWidth(text, Math.max(0, right - tx - fr.getStringWidth("..."))) + "...";
+                shown = fr.trimStringToWidth(text, Math.max(0, right - tx - textW("..."))) + "...";
             }
             if (doneRow) {
                 fr.drawString(EnumChatFormatting.STRIKETHROUGH + shown, tx, ry + 5, C_TEXT_DONE);
             } else {
                 fr.drawStringWithShadow(shown, tx, ry + 5, C_TEXT);
             }
+            if (selecting) continue;
             boolean delHover = inside(mx, my, px + pw - 11, ry, 10, ROW_H);
             fr.drawString("x", px + pw - 8, ry + 5, delHover ? 0xFF5555 : 0x707080);
         }
@@ -1332,13 +2100,41 @@ public final class TodoPanel {
         GL11.glDisable(GL11.GL_DEPTH_TEST);
     }
 
+    private void drawMenu(Menu m, int mx, int my) {
+        FontRenderer fr = font();
+        // above the item icons of the panel and the screen
+        GL11.glTranslatef(0, 0, 400);
+        Gui.drawRect(m.x - 1, m.y - 1, m.x + m.w + 1, m.y + m.h + 1, C_BORDER);
+        Gui.drawRect(m.x, m.y, m.x + m.w, m.y + m.h, 0xF0181828);
+        int hover = m.indexAt(mx, my);
+        for (int r = 0; r < m.visible; r++) {
+            int i = m.scroll + r;
+            if (i >= m.items.size()) break;
+            int y = m.y + 2 + r * MENU_ROW_H;
+            MenuItem it = m.items.get(i);
+            if (i == hover && it.enabled) Gui.drawRect(m.x + 1, y, m.x + m.w - 1, y + MENU_ROW_H, C_BTN_HOVER);
+            String label = fr.trimStringToWidth(it.label, m.w - 7);
+            if (it.enabled) fr.drawStringWithShadow(label, m.x + 5, y + 2, it.color);
+            else fr.drawString(label, m.x + 5, y + 2, it.color);
+        }
+        if (m.scroll > 0) fr.drawString("▲", m.x + m.w - 8, m.y + 2, C_TEXT_HINT);
+        if (m.scroll + m.visible < m.items.size()) fr.drawString("▼", m.x + m.w - 8, m.y + m.h - 10, C_TEXT_HINT);
+        GL11.glTranslatef(0, 0, -400);
+    }
+
     private void drawButton(int x, int y, int w, int h, String label, int mx, int my) {
-        boolean hover = inside(mx, my, x, y, w, h);
-        Gui.drawRect(x, y, x + w, y + h, hover ? C_BTN_HOVER : C_BTN);
+        drawButton(x, y, w, h, label, mx, my, true);
+    }
+
+    private void drawButton(int x, int y, int w, int h, String label, int mx, int my, boolean enabled) {
+        boolean hover = enabled && inside(mx, my, x, y, w, h);
+        Gui.drawRect(x, y, x + w, y + h, hover ? C_BTN_HOVER : (enabled ? C_BTN : 0xFF2A2A3A));
         FontRenderer fr = font();
         String s = fr.trimStringToWidth(label, w - 2);
         if (s.isEmpty()) s = label; // e.g. a single CJK character would be trimmed away completely
-        fr.drawStringWithShadow(s, x + (w - fr.getStringWidth(s)) / 2 + 1, y + (h - 8) / 2 + 1, 0xFFFFFF);
+        int tx = x + (w - fr.getStringWidth(s)) / 2 + 1, ty = y + (h - 8) / 2 + 1;
+        if (enabled) fr.drawStringWithShadow(s, tx, ty, 0xFFFFFF);
+        else fr.drawString(s, tx, ty, C_TEXT_OFF);
     }
 
     private static void drawItem(int x, int y, ItemStack stack) {

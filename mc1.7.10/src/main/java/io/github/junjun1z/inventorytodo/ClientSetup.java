@@ -14,6 +14,7 @@ public final class ClientSetup {
         GuiEvents.register();
         KeyBindings.register();
         TodoHud.register();
+        ClientShare.init();
         if (Loader.isModLoaded("NotEnoughItems")) {
             try {
                 // Loaded by name so that NEI classes are never touched when NEI is absent.

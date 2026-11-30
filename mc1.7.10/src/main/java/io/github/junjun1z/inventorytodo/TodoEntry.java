@@ -5,17 +5,30 @@ import net.minecraft.item.ItemStack;
 /** One row of the list: a plain note, or an item with a goal amount. */
 public class TodoEntry {
 
+    /** Internal row id (random, saved). Shared lists use it to address rows; never shown. */
+    public String id;
+
     /** Note text. For item rows, the item name is shown when this is empty. */
     public String text = "";
     /** Goal item (stack size normalised to 1; damage value and NBT are kept) */
     public ItemStack item;
     /** Goal amount. 0 = only show how many you have */
     public int target;
+    /** Raw data of an item that does not exist here (rows received from other versions); kept so it is not lost */
+    public String missingItemData;
     /** Checked by hand */
     public boolean manualDone;
 
-    /** Current amount in the inventory (recounted regularly, not saved) */
+    /** Current amount (recounted regularly, not saved). On a shared list: all online members together. */
     public transient int have;
+    /** My own amount (inventory + open container), not saved */
+    public transient int mine;
+
+    /** The id, created on first use */
+    public String id() {
+        if (id == null) id = io.github.junjun1z.inventorytodo.share.Proto.newId();
+        return id;
+    }
 
     public static TodoEntry text(String text) {
         TodoEntry e = new TodoEntry();
@@ -54,6 +67,9 @@ public class TodoEntry {
                 return "???";
             }
         }
+        if (missingItemData != null)
+            return net.minecraft.util.StatCollector.translateToLocal("inventorytodo.unknown_item") + " "
+                + missingItemData;
         return "";
     }
 }

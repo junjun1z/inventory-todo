@@ -62,8 +62,11 @@ public final class TodoHud {
 
         FontRenderer fr = mc.fontRenderer;
         int rows = Math.min(open.size(), TodoConfig.hudMaxRows);
-        String title = StatCollector.translateToLocal(
-            "inventorytodo.hud.title") + " " + EnumChatFormatting.GRAY + (all.size() - open.size()) + "/" + all.size();
+        io.github.junjun1z.inventorytodo.share.ShareClient.SharedList shared = io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE
+            .active();
+        String name = shared != null ? fr.trimStringToWidth(shared.name, 130)
+            : StatCollector.translateToLocal("inventorytodo.hud.title");
+        String title = name + " " + EnumChatFormatting.GRAY + (all.size() - open.size()) + "/" + all.size();
         int w = fr.getStringWidth(title);
         List<String> texts = new ArrayList<>();
         List<String> counters = new ArrayList<>();

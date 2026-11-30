@@ -1235,9 +1235,20 @@ public final class TodoPanel {
 
     /** Header title: list name for shared lists */
     private String title() {
+        return titleFit(Integer.MAX_VALUE);
+    }
+
+    /** The title cut to a width: a long list name is shortened, the count stays visible */
+    private String titleFit(int width) {
         ShareClient.SharedList l = share().active();
         int done = store.entries.size() - remainingCount();
-        return (l != null ? l.name : tr("inventorytodo.title")) + " §7" + done + "/" + store.entries.size();
+        String name = l != null ? l.name : tr("inventorytodo.title");
+        String count = " §7" + done + "/" + store.entries.size();
+        if (lastGfx != null && textW(name + count) > width) {
+            int room = Math.max(0, width - textW(count) - textW("..."));
+            name = lastGfx.trim(name, room) + "...";
+        }
+        return name + count;
     }
 
     /** "Members: a ●, b ○" */
@@ -1957,7 +1968,7 @@ public final class TodoPanel {
         g.fill(px, py, px + pw, py + ph, C_BG);
         g.fill(px, py, px + pw, py + HEADER_H, C_HEADER);
 
-        String title = settingsOpen ? tr("inventorytodo.tip.settings") : title();
+        String title = settingsOpen ? tr("inventorytodo.tip.settings") : titleFit(pw - 64);
         g.text(g.trim(title, pw - 64), px + 3, py + 2, C_TEXT, true);
         drawButton(g, btnHelpX(), py + 1, 10, 10, "?", mx, my);
         drawButton(g, btnHudX(), py + 1, 10, 10, tr("inventorytodo.btn.hud.short"), mx, my);

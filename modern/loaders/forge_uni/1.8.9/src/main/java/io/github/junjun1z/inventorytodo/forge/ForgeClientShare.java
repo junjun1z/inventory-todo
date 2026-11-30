@@ -23,6 +23,8 @@ import io.github.junjun1z.inventorytodo.share.ShareClient;
 public final class ForgeClientShare {
 
     static void init() {
+        // chat lines are cut at 100 characters before 1.11 (the slash counts)
+        io.github.junjun1z.inventorytodo.share.ChatShare.maxCommand = 99;
         ((McImpl) Core.mc()).serverSender = json -> {
             if (Minecraft.getMinecraft().getNetHandler() == null || ForgeShare.channel == null) return false;
             ForgeShare.channel.sendToServer(ForgeShare.packet(json));

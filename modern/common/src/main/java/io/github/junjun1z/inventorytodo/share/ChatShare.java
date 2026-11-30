@@ -24,8 +24,8 @@ public final class ChatShare {
     public static final String MARKER = "[Inventory ToDo list - needs the mod]";
     public static final int MAX_LINES = 20;
     public static final int MAX_ROWS = 10;
-    /** Longest command the server accepts (without the slash) */
-    static final int MAX_COMMAND = 256;
+    /** Longest command the server accepts (without the slash); 99 before 1.11 (chat lines were cut at 100) */
+    public static int maxCommand = 256;
     static final long LINE_INTERVAL_MS = 1000;
     static final long PARTIAL_TIMEOUT_MS = 120_000;
 
@@ -73,7 +73,7 @@ public final class ChatShare {
     /** Data characters that fit in one line to this recipient */
     static int dataPerLine(String recipient, String msgId) {
         String head = MARKER + " ITD" + Proto.PROTO + " " + msgId + " " + MAX_LINES + "/" + MAX_LINES + " ";
-        return MAX_COMMAND - ("msg " + recipient + " ").length() - head.length();
+        return maxCommand - ("msg " + recipient + " ").length() - head.length();
     }
 
     /**

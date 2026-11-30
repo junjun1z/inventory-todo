@@ -12,11 +12,15 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStartedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import cpw.mods.fml.relauncher.Side;
 
 /**
  * Inventory ToDo: a to-do / item goal list shown next to inventory screens.
- * Client-side only. Works on its own; integrates with NEI (original or GTNH fork) when present.
+ * The panel is client only; shared lists also need the mod on the server. Neither side requires the other
+ * (acceptableRemoteVersions = "*"). Works on its own; integrates with NEI (original or GTNH fork) when present.
+ * This class is loaded on dedicated servers too: client classes are only touched behind side checks.
  */
 @Mod(
     modid = InventoryTodo.MODID,
@@ -46,9 +50,20 @@ public class InventoryTodo {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        ShareNet.init();
         if (FMLCommonHandler.instance()
             .getSide() != Side.CLIENT) return;
         ClientSetup.init();
+    }
+
+    @Mod.EventHandler
+    public void serverStarted(FMLServerStartedEvent event) {
+        ShareNet.serverStarted();
+    }
+
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        ShareNet.serverStopping();
     }
 
     /** Copies lists and settings from the old "GTNH ToDo" mod the first time. */

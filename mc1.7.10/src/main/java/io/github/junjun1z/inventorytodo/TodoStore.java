@@ -40,7 +40,12 @@ public final class TodoStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .create();
 
-    public final List<TodoEntry> entries = new ArrayList<>();
+    /** The personal list of the current world / server */
+    public final List<TodoEntry> personal = new ArrayList<>();
+    /** Rows shown by the panel and the HUD: the personal list or a shared list (see {@link #showShared}) */
+    public List<TodoEntry> entries = personal;
+    /** Id of the shared list shown, or null for the personal list */
+    private String sharedId;
     private String currentKey;
 
     // ---- UI state (shared by all worlds) ----
@@ -84,6 +89,30 @@ public final class TodoStore {
         loadList();
     }
 
+    /** Shows the personal list */
+    public void showPersonal() {
+        entries = personal;
+        sharedId = null;
+    }
+
+    /** Shows a shared list (its rows are kept up to date by the share client) */
+    public void showShared(String id, List<TodoEntry> rows) {
+        entries = rows;
+        sharedId = id;
+    }
+
+    /** Id of the shared list shown, or null */
+    public String sharedId() {
+        return sharedId;
+    }
+
+    /** Appends rows to the personal list, whatever list is shown */
+    public void appendPersonal(List<TodoEntry> rows) {
+        ensureLoaded();
+        personal.addAll(rows);
+        savePersonal();
+    }
+
     private File listFile() {
         File dir = new File(InventoryTodo.configDir, "lists");
         if (!dir.exists()) dir.mkdirs();
@@ -97,7 +126,8 @@ public final class TodoStore {
     // ---------------- lists ----------------
 
     private void loadList() {
-        entries.clear();
+        showPersonal();
+        personal.clear();
         File f = listFile();
         if (!f.exists()) return;
         try (Reader r = new InputStreamReader(Files.newInputStream(f.toPath()), StandardCharsets.UTF_8)) {
@@ -107,6 +137,10 @@ public final class TodoStore {
             for (JsonElement el : arr) {
                 JsonObject o = el.getAsJsonObject();
                 TodoEntry e = new TodoEntry();
+                if (o.has("id")) e.id = o.get("id")
+                    .getAsString();
+                if (o.has("missing")) e.missingItemData = o.get("missing")
+                    .getAsString();
                 e.text = o.has("text") ? o.get("text")
                     .getAsString() : "";
                 e.target = o.has("target") ? o.get("target")
@@ -121,22 +155,33 @@ public final class TodoStore {
                             + o.get("item")
                                 .getAsString();
                 }
-                entries.add(e);
+                personal.add(e);
             }
         } catch (Exception ex) {
             InventoryTodo.LOG.error("Failed to load the list: " + f, ex);
         }
     }
 
-    public void saveList() {
+    /** Saves the list shown: the personal list to its file, a shared list to the server */
+    public void save() {
+        if (sharedId != null) {
+            io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE.localEdit(sharedId);
+            return;
+        }
+        savePersonal();
+    }
+
+    public void savePersonal() {
         if (currentKey == null) return;
         JsonArray arr = new JsonArray();
-        for (TodoEntry e : entries) {
+        for (TodoEntry e : personal) {
             JsonObject o = new JsonObject();
+            o.addProperty("id", e.id());
             o.addProperty("text", e.text == null ? "" : e.text);
             o.addProperty("target", e.target);
             o.addProperty("done", e.manualDone);
             if (e.item != null) writeItem(o, e.item);
+            else if (e.missingItemData != null) o.addProperty("missing", e.missingItemData);
             arr.add(o);
         }
         JsonObject root = new JsonObject();

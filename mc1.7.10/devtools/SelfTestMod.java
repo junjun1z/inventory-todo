@@ -65,7 +65,12 @@ public class SelfTestMod {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent e) {
-        if (!new File(InventoryTodo.configDir, "selftest.flag").exists()) return;
+        File flag = new File(InventoryTodo.configDir, "selftest.flag");
+        if (!flag.exists()) return;
+        try {
+            // sharing has its own test (ShareSelfTestMod)
+            if (new String(Files.readAllBytes(flag.toPath()), StandardCharsets.UTF_8).contains("share")) return;
+        } catch (Exception ignored) {}
         nei = Loader.isModLoaded("NotEnoughItems");
         gtnhNei = nei && Loader.instance()
             .getIndexedModList()

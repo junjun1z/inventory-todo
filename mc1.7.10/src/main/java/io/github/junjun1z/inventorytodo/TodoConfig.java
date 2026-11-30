@@ -1,6 +1,8 @@
 package io.github.junjun1z.inventorytodo;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
@@ -37,6 +39,10 @@ public final class TodoConfig {
     public static boolean countOpenContainer = true;
     /** WORLD = one list per world/server, GLOBAL = one list shared everywhere */
     public static String listScope = "WORLD";
+    /** Chat message when a row of a shared list is done */
+    public static boolean chatOnSharedDone = false;
+    /** Players whose lists and invites are ignored (edited by the mod, the block command and the config screen) */
+    public static final List<String> blocked = new ArrayList<>();
 
     public static void load(File file) {
         config = new Configuration(file);
@@ -115,7 +121,26 @@ public final class TodoConfig {
                 "WORLD = a separate list for each world/server, GLOBAL = one list shared by all worlds",
                 new String[] { "WORLD", "GLOBAL" }),
             "listScope").getString();
+        Property done = cfg
+            .get(CATEGORY, "chatOnSharedDone", false, "Chat message when a row of a shared list is done");
+        done.setLanguageKey("inventorytodo.share.config.doneChat");
+        chatOnSharedDone = done.getBoolean();
+        Property bl = cfg.get(CATEGORY, "blockedPlayers", new String[0], "Players whose lists and invites are ignored");
+        bl.setLanguageKey("inventorytodo.share.config.blocked");
+        blocked.clear();
+        for (String n : bl.getStringList()) if (n != null && !n.trim()
+            .isEmpty() && !blocked.contains(n.trim())) blocked.add(n.trim());
         if (cfg.hasChanged()) cfg.save();
+    }
+
+    /** Saves the sharing settings after they were changed in-game */
+    public static void saveSharing() {
+        if (config == null) return;
+        config.get(CATEGORY, "chatOnSharedDone", false)
+            .set(chatOnSharedDone);
+        config.get(CATEGORY, "blockedPlayers", new String[0])
+            .set(blocked.toArray(new String[0]));
+        config.save();
     }
 
     /** Saves the HUD on/off state after it was toggled in-game */
