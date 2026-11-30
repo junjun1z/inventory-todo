@@ -37,25 +37,62 @@ exist (11/12 rows) and /msg to yourself is refused before 1.13, so whisper recei
 NOTE: Fabric API is a REQUIRED dependency on ALL Fabric targets (1.14.4-1.19.2 depend on "fabric", newer on
 "fabric-api"); the "need_fabric_api" message is therefore currently unreachable (kept for 1.14.4-1.16.1 code path).
 
-## Remaining
-- 1.7.10 (mc1.7.10/): NOT STARTED. Its TodoPanel/TodoStore/TodoEntry are a separate older implementation (1355-line
-  panel, no core/Mc layer), so the port means: copy share/* (Proto, Rows, ChatShare, Commands, ShareClient,
-  ShareServer) and adapt their Core/Mc/TodoStore/Settings references to the 1.7.10 classes (or add a small Mc-like
-  shim), give TodoEntry an id, port the panel additions from modern core/TodoPanel (selection mode, generalized
-  context menu, prompt view, list switcher, members line, tooltip breakdown, settings block list), FML event channel
-  + ClientCommandHandler like 1.12.2 (see loaders/forge_rfg/1.12.2 ForgeShare/ForgeClientShare/ForgeClient split),
-  @Mod no longer client-only, regenerate .lang with tools/translations.py (without --json). Self-test: copy
-  devtools/SelfTestMod.java into src temporarily (remove afterwards); NEI interface methods must stay explicit.
-- MP done: Fabric 26.3 (share-mp PASS, share-nomod PASS, client without the mod joins PASS), NeoForge 1.21.1
-  (share-mp PASS, share-nomod PASS, client without mod joins PASS), Forge 1.12.2 dedicated (loads on the server,
-  shared lists with Bot PASS, nomod PASS except the known pre-1.13 self-whisper/fixture limits, client without mod
-  joins PASS). Not done: Forge 1.16.5 / 1.20.1 servers.
-- Release build: ./gradlew collectJars -> 62 jars in modern/build/dist (+ the 1.7.10 jar = 63). A first parallel run
-  had transient remapJar failures on the Fabric targets; a rerun succeeded without changes.
-- Whisper send/receive between two real players on <=1.12 (self /msg is refused there, so only shared lists were
-  verified in SP).
+## Status: DONE (all 63 jars built; the in-game tests below passed)
+
+Release build: `cd modern && ./gradlew collectJars` -> 62 jars in modern/build/dist (no devtest classes inside), plus
+`cd mc1.7.10 && ./gradlew assemble` (JDK 17) -> mc1.7.10/build/libs = 63. Offline `:1.20.1-forge:shareTest -Pselftest` PASS.
+
+| family | targets | SP share test | multiplayer (dedicated server) |
+| --- | --- | --- | --- |
+| Fabric 1.20.5+ | 1.20.6 ... 26.3 | 26.3, 1.21.5 PASS | 26.3: share-mp, share-nomod, client without the mod joins PASS |
+| Fabric 1.16.5-1.20.4 | 1.16.5 ... 1.20.4 | 1.18.2 PASS | - |
+| Fabric 1.14.4-1.16.1 | 1.14.4, 1.15.2, 1.16.1 | 1.14.4, 1.16.1 PASS | - |
+| NeoForge | 1.20.4, 1.20.6 ... 26.3 | 26.3, 1.21.11, 1.21.1, 1.20.4 PASS | 1.21.1: share-mp, share-nomod, client without the mod joins PASS |
+| Forge 1.17.1-1.20.1 | 1.17.1 ... 1.20.1 | 1.17.1, 1.19.2 PASS | 1.20.1: share-mp PASS, share-nomod PASS |
+| forge7 / forge7_srg | 1.20.2 ... 26.3 | 26.3, 1.21.1, 1.20.4 PASS | - |
+| Forge 1.14.4-1.16.5 | 1.14.4, 1.15.2, 1.16.5 | 1.16.5, 1.14.4 PASS | 1.16.5: share-mp PASS, share-nomod PASS |
+| Forge 1.8.9-1.12.2 | 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2 | 1.12.2, 1.8.9 shared lists PASS (self /msg refused before 1.13) | 1.12.2: shared lists, nomod, client without the mod joins PASS |
+| Forge 1.7.10 (mc1.7.10/) | 1.7.10 | Forge only + original NEI: share PASS (69 checks) and the old self-test PASS | share-mp PASS, share-nomod PASS, client without the mod joins PASS |
+
+1.7.10 port (mc1.7.10/)
+- share/* is a copy of the modern common package (spotless-formatted; imports point at the 1.7.10 TodoEntry /
+  TodoStore). A small shim package `core` (Core, Mc, Settings, Log) gives it what it needs; Mc is a class, items are
+  ItemStacks. Keep the copy in sync when the common share code changes.
+- Item data: plain stacks are sent as "modid:name[:meta]", stacks with NBT as "nbt64:<gzip NBT, Base64>" (registry
+  name inside). registryId adds ":meta" when the damage is not 0 (1.8-1.12 stackById understands it).
+- Networking: ShareNet (server safe: FML event channel "inventorytodo", hello based presence, messages queued and
+  handled in the server / client tick), ClientShare (client tick, ClientChatReceivedEvent hiding, ClientCommandHandler
+  /invtodo + /itodo; clicked chat buttons go through GuiChat.func_146403_a -> ClientCommandHandler). @Mod stays
+  acceptableRemoteVersions "*"; init registers the channel on both sides, server start/stop events run ShareServer.
+- Settings: 1.7.10 has no settings page, so "chat message when a shared row is done" and the block list are in the
+  Forge config (Mods > Config: chatOnSharedDone, blockedPlayers); /invtodo unblock also works.
+- Panel: generalized menus, selection mode, prompts, title click = list switcher, members line, share footer button,
+  breakdown tooltip; the old panel had no row menu, so right-click on a row's text opens a small one (send / copy /
+  add to shared list). NEI interface methods untouched (still all explicit).
+- Self-test: devtools/ShareSelfTestMod.java (flag text "share" / "share-mp" / "share-nomod"; SP creates the world
+  invtodo_share17 and sets ShareServer.devHook for the fake member Bot; Bot is also faked in the client tab list).
+  SelfTestMod.java skips when the flag contains "share". Build: copy both into src, assemble, take the jar, REMOVE
+  them from src (scratchpad b17.sh does this).
+
+FIXED during the final pass
+- Whisper lines were 256 characters on every version, but before 1.11 the client cuts chat lines at 100 characters
+  (sends would arrive broken). ChatShare.maxCommand is now settable: 99 on 1.7.10 and Forge 1.8.9 / 1.9.4 / 1.10.2.
+  1.7.10: 3 rows = 5 lines, the dedicated server got them all without a kick.
+- Long shared list names hid the "done/total" count in the header; the name is now shortened instead (all versions).
+
+Notes for multiplayer test runs
+- share-mp needs `config/inventorytodo/selftest_server.flag` on the dedicated server (fake member Bot), modern only.
+- server-forge-1.16.5 has no start.sh: one was created for the run (Java 8, forge-1.16.5-36.2.34.jar) and removed again.
+- Each run deleted config/inventorytodo and world/data/inventorytodo on the server afterwards. The worlds' level.dat
+  now remember that inventorytodo was loaded once (FML/Forge log a "missing mod" line on the next start; harmless).
+
+Known limits (unchanged)
+- Whisper send/receive between two real players on <=1.12 was not tested with two accounts (self /msg is refused
+  before 1.13); 1.7.10 covers it with server-injected whispers from Bot and a send to a missing player.
 
 ## Tools (scratchpad, recreate if lost)
+- b17.sh (1.7.10 self-test jar build: copies the devtools tests into src, builds, removes them), mp.sh <server dir>
+  <port> <instance> <jar> (share-mp with selftest_server.flag, then share-nomod, then server cleanup).
 - addshare.py (McImpl sharing block generator), refclick.py (chatCommandAt refactor), devshare.py (devtest methods),
   st.sh <instance> <jar> [flag] [server] (self-test runner; uses saves/invtodo_share via --world if present).
 - Test instances without a world: copy saves/invtodo_share from InvTodoTest_1.20.1_Forge (delete its data/inventorytodo).
