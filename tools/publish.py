@@ -36,6 +36,8 @@ LOADER_NAMES = {"forge": "Forge", "fabric": "Fabric", "neoforge": "NeoForge", "q
 # publish.json uses Modrinth-style slugs; CurseForge slugs differ for some projects
 CURSEFORGE_SLUGS = {"rei": "roughly-enough-items", "notenoughitems": "notenoughitems"}
 MODRINTH_SLUGS = {"notenoughitems": None}  # not on Modrinth
+# Modrinth version environment, first one accepted wins
+ENVIRONMENTS = ["client_only_server_optional", "client_only"]
 
 
 def log(msg):
@@ -167,13 +169,15 @@ class Modrinth:
             raise RuntimeError("Modrinth upload failed (%d): %s" % (r.status_code, r.text[:500]))
         log("  Modrinth: uploaded %s" % number)
         # Modrinth requires an environment per version (v3 field; v2 uploads leave it "unknown").
-        # The mod is client-side only.
+        # Required on the client; optional on the server (shared lists, since 1.3).
         vid = r.json().get("id")
         if vid:
-            e = self.s.patch("https://api.modrinth.com/v3/version/%s" % vid,
-                             json={"environment": "client_only"}, timeout=30)
-            if e.status_code >= 300:
-                log("  WARN: could not set environment on %s (%d)" % (number, e.status_code))
+            for env in ENVIRONMENTS:
+                e = self.s.patch("https://api.modrinth.com/v3/version/%s" % vid,
+                                 json={"environment": env}, timeout=30)
+                if e.status_code < 300:
+                    break
+                log("  WARN: could not set environment %s on %s (%d)" % (env, number, e.status_code))
 
 
 # --------------------------------------------------------------------------- CurseForge
@@ -209,9 +213,11 @@ class CurseForge:
             vid = self._find("Java %d" % a["java"], lambda t: t == "java")
             if vid:
                 ids.append(vid)
-        client = self._find("Client", lambda t: t == "environment")
-        if client:
-            ids.append(client)
+        # Client required, server optional (shared lists): tag both environments
+        for env in ("Client", "Server"):
+            eid = self._find(env, lambda t: t == "environment")
+            if eid:
+                ids.append(eid)
         return ids, missing
 
     def upload(self, a, version, changelog):

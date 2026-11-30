@@ -3,7 +3,7 @@
 **A to-do list right next to your inventory.** Write notes, set item goals ("64 Iron Ingots", "4 Diamonds") and watch them count up automatically as you collect things.
 
 > **Works in any modpack, with any combination of mods — no required dependencies.**
-> Drop it into a huge kitchen-sink pack, a tech pack, a vanilla-plus pack or plain Minecraft: it just works. Recipe viewers are optional extras, never requirements.
+> Drop it into a huge kitchen-sink pack, a tech pack, a vanilla-plus pack or plain Minecraft: it just works. Recipe viewers are optional extras, never requirements. (On Fabric it uses Fabric API, like most Fabric mods.)
 
 ![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif)
 
@@ -18,13 +18,32 @@
   - Drag & drop from your recipe viewer
 - **Change goals quickly** — mouse wheel over the count (Shift ×16, Ctrl ×64), click to type a number, right-click to use what you have now.
 - **Stays out of your way** — follows the inventory, pins to the left edge, or goes anywhere you drag it. Minimize it to a small icon that shows how many tasks are left.
-- **HUD** — show your unfinished tasks on screen while playing, toggled with a key.
+- **HUD** — your unfinished tasks on screen while playing (on by default, toggled with a key). Drag it anywhere while the inventory is open.
 - **Recipe ingredients** — Ctrl+click an item's icon to add the ingredients of its crafting recipe, multiplied by what you still need.
 - **Counts open containers too** — with a chest open, the counts include what is inside it (can be turned off).
-- **Per-world or shared lists** — every world and server has its own list by default; switch to one list for all worlds if you prefer.
+- **Per-world or global lists** — every world and server has its own list by default; switch to one list for all worlds if you prefer.
+- **Share your list with friends** — send rows to another player, copy/paste lists, or keep a shared team list on a server (see below). *New in 1.3*
 - **Key bindings** — add the hovered item with a key, toggle the HUD, and more.
 - **Remembers exact items** — metadata and NBT are kept, so specific machines, circuits or named items are counted correctly. Lists are saved per world/server and survive mods being added or removed.
 - **10 languages** — English, 日本語, 简体中文, 繁體中文, 한국어, Русский, Deutsch, Français, Español, Português (Brasil).
+
+## Sharing with other players (new in 1.3)
+
+![Selection mode: tick rows, then Send, Copy or add them to a shared list](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share-select.png)
+
+**Works on any server — even without the mod on the server:**
+- **Send rows to a player** — tick rows in selection mode (or right-click a row) and pick an online player. Up to 10 rows per send; the list travels as whisper messages. The other player gets a chat message with **[Import]** — nothing is added unless they click it. Players can be blocked.
+- **Copy / import via the clipboard** — copy any number of rows as text and paste them into another game, a Discord message or a guide; "Import from clipboard" adds them to your personal list.
+
+**Shared lists — when the server also has Inventory ToDo:**
+- Create a shared list from your list, from selected rows or empty, and **invite** players. Everyone in it can edit.
+- Item counts are **added up over all online members**, so a team goal like "512 Iron Ingots" fills up as everyone collects. Hover a row to see who has how many.
+- A members line shows who is online; the owner can rename, remove members, hand over ownership or disband the list.
+- Switch between your personal list and your shared lists from the panel header or with `/invtodo switch`.
+
+![A shared list: the hover shows how many each player has](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share-shared-list.png)
+
+**Commands:** `/invtodo` (alias `/itodo`) — `help`, `share create | invite | accept | decline | leave | kick | disband | owner | list`, `switch <name|personal>`, `block` / `unblock <player>`. Everything is also available with the mouse. On Forge 1.14–1.17.1 and Fabric 1.14–1.16.1 the commands work but have no tab completion.
 
 ## Supported languages
 
@@ -120,23 +139,27 @@ None of these are required. When installed, Inventory ToDo uses them automatical
 | 1.7.10 | Forge |
 <!-- support-table:end -->
 
-## Client-side only
+## Client and server
 
-Install it on the client only. It is **not** needed on servers, and you can join servers that don't have it.
+- **Client:** required — this is where the panel, the HUD, sending and copying live.
+- **Server:** **optional.** Without it, everything works except shared lists (the panel says that the server needs the mod). Install the same jar on the server to enable shared lists.
+- Mixed setups are fine: players without the mod can join a server that has it, and players with the mod can join servers without it. No required dependencies on either side.
+
+**For modpack makers:** you can ship it client-only as before. If your pack has a server pack, adding the jar there turns on shared lists. Server settings are in `config/inventorytodo/server.json` (`enabled`, `maxListsPerPlayer` default 10, `maxRowsPerList` default 200); shared lists are saved in the world (`<world>/data/inventorytodo/`).
 
 ## FAQ
 
 **Do I need to install it on the server?**
-No. It is a client-side mod. Servers don't need it.
+No. It only adds shared lists when it is on the server; everything else (including sending rows to other players) works without it.
 
 **Can I use it in my modpack?**
 Yes. It is MIT licensed — include it in any modpack, public or private, no permission needed.
 
 **Will it conflict with my other mods?**
-It is designed to work with any mod setup: it only draws on top of inventory screens and doesn't change any game logic, items or recipes. If you ever find a conflict, please open an issue and it will be fixed.
+It is designed to work with any mod setup: it only draws on top of inventory screens and doesn't change any game logic, items or recipes. On a server it only stores shared lists. If you ever find a conflict, please open an issue and it will be fixed.
 
 **Where is my list saved?**
-In `config/inventorytodo/` inside your game folder — one file per world or server, plus a shared list if you use that option.
+In `config/inventorytodo/` inside your game folder — one file per world or server, plus a global list if you use that option. Shared lists are stored on the server, in the world folder.
 
 **I used "GTNH ToDo" before.** Your lists and settings are imported automatically on first start.
 

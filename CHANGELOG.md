@@ -3,6 +3,26 @@
 All notable changes to Inventory ToDo. The newest version is at the top.
 The release workflow uses the section that matches the tag as the release notes.
 
+## [1.3.0] - 2026-12-01
+
+### Added
+- **Send rows to another player** — works on any server, even without the mod on the server. Tick rows in the new selection mode (or right-click a row: "Send this row...") and pick an online player. Up to 10 rows per send, delivered as whispers; the recipient's chat shows **[Import]** / **[Block this player]** and nothing is added until they click Import. Blocked players can be managed in the settings or with `/invtodo unblock`.
+- **Copy / import via the clipboard** — any number of rows ("Copy" in selection mode or the row menu, "Import from clipboard" in the panel); imported rows are added to your personal list.
+- **Shared lists** (when the server also has the mod) — create one from your list, from selected rows or empty, and invite players. Everyone edits, item counts are summed over all online members, hovering a row shows each player's count, a members line shows who is online, and the owner can rename, remove members, hand over ownership or disband. Switch lists from the panel header.
+- **Server config** `config/inventorytodo/server.json`: `enabled` (on/off), `maxListsPerPlayer` (default 10), `maxRowsPerList` (default 200). Shared lists are stored in the world (`<world>/data/inventorytodo/`).
+- **Commands** `/invtodo` (alias `/itodo`): `help`, `share create/invite/accept/decline/leave/kick/disband/owner/list`, `switch <name|personal>`, `block/unblock <player>`. On Forge 1.14–1.17.1 and Fabric 1.14–1.16.1 the commands work without tab completion.
+- **Movable HUD** — while an inventory is open, drag the HUD anywhere (new HUD position "Free").
+- Mixed setups keep working: players without the mod can join servers that have it, and the mod works on servers without it. Still no required dependencies (Fabric builds use Fabric API as before).
+
+### Changed
+- The HUD is on by default for new installs.
+- The mod can now also be installed on servers (optional; only needed for shared lists).
+
+### Fixed
+- Minecraft 1.11.x / 1.12.x showed raw translation keys instead of text (missing `pack.mcmeta`)
+- Long shared-list names no longer hide the done/total counter in the header
+- Small layout fixes in the panel footer
+
 ## [1.2.1]
 
 ### Fixed

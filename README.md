@@ -10,7 +10,7 @@ A to-do list right next to your inventory — notes and item goals that count up
 </p>
 
 > **Works in any modpack, with any combination of mods — no required dependencies.**
-> Forge, Fabric and NeoForge, from 1.7.10 to the latest versions. Recipe viewers (NEI / JEI / EMI / REI) are optional extras.
+> Forge, Fabric and NeoForge, from 1.7.10 to the latest versions. Recipe viewers (NEI / JEI / EMI / REI) are optional extras. (Fabric builds use Fabric API, like most Fabric mods.)
 
 <p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off" width="800"></p>
 
@@ -21,12 +21,27 @@ A to-do list right next to your inventory — notes and item goals that count up
 - **Add items in seconds** — Alt+click in your inventory, click the panel while holding an item, search by name or ID (English names work in every language), or drag & drop from your recipe viewer.
 - **Quick goal editing** — mouse wheel (Shift ×16, Ctrl ×64), click to type, right-click to use your current amount.
 - **Out of your way** — follow the inventory, pin to the left edge, or drag anywhere; minimize to an icon with the number of open tasks.
-- **HUD** — unfinished tasks on screen while you play (toggle key).
+- **HUD** — unfinished tasks on screen while you play (on by default, toggle key); drag it anywhere while the inventory is open.
 - **Recipe ingredients** — Ctrl+click an item's icon to add its crafting ingredients, multiplied by what you still need.
 - **Counts open containers** — with a chest open, its contents count too (optional).
-- **Per-world or shared lists**, **key bindings**, exact item matching (metadata/NBT), **10 languages**.
+- **Per-world or global lists**, **key bindings**, exact item matching (metadata/NBT), **10 languages**.
 
-Client-side only: not needed on servers, and you can join servers without it.
+### Sharing (new in 1.3)
+
+<p align="center"><img src="docs/share-select.png" alt="Selection mode: tick rows, then Send, Copy or add them to a shared list" width="640"></p>
+
+- **Send rows to a player** — on any server, even without the mod there. Tick rows in selection mode (or right-click a row) and pick an online player: up to 10 rows per send, delivered as whispers. The recipient clicks **[Import]** to add them (nothing is added automatically). Players can be blocked.
+- **Copy / import via the clipboard** — any number of rows, as text you can paste anywhere.
+- **Shared lists** — when the server also has the mod: invite players, everyone edits, item counts are summed over all online members, and hovering a row shows who has how many. Members line with online status; the owner can rename, remove members, hand over ownership or disband.
+- **Commands** — `/invtodo` (alias `/itodo`): `help`, `share create | invite | accept | decline | leave | kick | disband | owner | list`, `switch <name|personal>`, `block` / `unblock <player>`. On Forge 1.14–1.17.1 and Fabric 1.14–1.16.1 the commands work but have no tab completion.
+
+<p align="center"><img src="docs/share-shared-list.png" alt="A shared list: the hover shows how many each player has" width="640"></p>
+
+### Client and server
+
+- **Client: required. Server: optional.** Without the mod on the server everything works except shared lists; put the same jar on the server to enable them.
+- Players without the mod can join a server that has it, and players with it can join servers without it.
+- Server settings: `config/inventorytodo/server.json` — `enabled`, `maxListsPerPlayer` (default 10), `maxRowsPerList` (default 200). Shared lists are saved in the world (`<world>/data/inventorytodo/`).
 
 ## Supported versions
 
@@ -103,9 +118,9 @@ Client-side only: not needed on servers, and you can join servers without it.
 
 ## FAQ
 
-- **Server?** Not needed — client-side only.
+- **Server?** Optional — only needed for shared lists. Everything else, including sending rows, works without it.
 - **Modpacks?** MIT licensed: include it in any modpack, no permission needed.
-- **Where is my list?** `config/inventorytodo/` (one file per world/server, plus the shared list).
+- **Where is my list?** `config/inventorytodo/` (one file per world/server, plus the global list). Shared lists live on the server, in the world folder.
 - **Coming from "GTNH ToDo"?** Lists and settings are imported automatically.
 
 ## For developers

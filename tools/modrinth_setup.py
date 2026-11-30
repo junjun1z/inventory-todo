@@ -104,7 +104,7 @@ def create(s, dry):
         "categories": CATEGORIES,
         "additional_categories": [],
         "client_side": "required",
-        "server_side": "unsupported",
+        "server_side": "optional",
         "body": body(),
         "project_type": "mod",
         "initial_versions": [],
@@ -135,7 +135,7 @@ def create(s, dry):
 def update(s, dry):
     p = get_project(s) or sys.exit("Project not found; run --create first")
     data = {"title": TITLE, "description": SUMMARY, "body": body(), "categories": CATEGORIES,
-            "client_side": "required", "server_side": "unsupported", "license_id": "MIT"}
+            "client_side": "required", "server_side": "optional", "license_id": "MIT"}
     data.update(LINKS)
     if dry:
         print("(dry-run) PATCH /project/%s" % p["id"], sorted(data))
