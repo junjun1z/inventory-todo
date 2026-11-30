@@ -223,5 +223,8 @@
   "inventorytodo.share.msg.kicked_other": "%s が「%s」から外されました",
   "inventorytodo.share.msg.not_member": "%s は「%s」のメンバーではありません",
   "inventorytodo.share.msg.new_owner": "%s が「%s」のオーナーになりました",
-  "inventorytodo.share.msg.renamed": "「%s」の名前が「%s」に変わりました"
+  "inventorytodo.share.msg.renamed": "「%s」の名前が「%s」に変わりました",
+  "inventorytodo.hud_pos.free": "自由（ドラッグ）",
+  "inventorytodo.hud.ghost": "HUD - ドラッグで移動",
+  "inventorytodo.help.hud_drag": "インベントリを開いている間は HUD の枠をドラッグして移動できます"
 }

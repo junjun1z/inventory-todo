@@ -59,6 +59,12 @@ public final class TodoPanel {
     private float dragFracX, dragFracY;
     private long dragStartedAt;
 
+    // ---- dragging the HUD's ghost frame ----
+    private boolean hudDragging, hudDragMoved;
+    private double hudGrabX, hudGrabY, hudStartX, hudStartY;
+    private int hudDragW, hudDragH;
+    private long hudDragStartedAt;
+
     // ---- editing ----
     private TextField field;
     private int editIndex = -1;
@@ -1409,7 +1415,7 @@ public final class TodoPanel {
         Hit h = hitTest(mx, my);
 
         if (prompt != null) {
-            if (h.type == HitType.NONE) return false;
+            if (h.type == HitType.NONE) return hudPress(mx, my, button);
             if (h.type == HitType.PROMPT_OK) promptOk();
             else if (h.type == HitType.PROMPT_CANCEL) prompt = null;
             else if (h.type == HitType.PROMPT_FIELD && prompt.field != null) prompt.field.click(lastGfx, mx);
@@ -1436,6 +1442,7 @@ public final class TodoPanel {
         }
 
         if (h.type == HitType.NONE) {
+            if (hudPress(mx, my, button)) return true;
             if ((button == 0 || button == 1) && isAddModifierDown()) {
                 Object s = hoveredForAdd(screen, mx, my);
                 if (s != null) {
@@ -1599,10 +1606,56 @@ public final class TodoPanel {
 
     private boolean dragFromTitle;
 
+    /** A left click on the HUD's ghost frame (outside the panel) starts dragging the HUD */
+    private boolean hudPress(int mx, int my, int button) {
+        int[] b = Hud.ghostBox;
+        if (button != 0 || !cfg().hudEnabled || b == null || !inside(mx, my, b[0], b[1], b[2], b[3])) return false;
+        Object held = mc().carriedStack();
+        if (held != null && !mc().isEmpty(held)) return false; // a held item goes to the slot below
+        hudDragging = true;
+        hudDragMoved = false;
+        hudDragStartedAt = System.currentTimeMillis();
+        hudStartX = mc().mouseX();
+        hudStartY = mc().mouseY();
+        hudGrabX = hudStartX - b[0];
+        hudGrabY = hudStartY - b[1];
+        hudDragW = b[2];
+        hudDragH = b[3];
+        return true;
+    }
+
+    private void endHudDrag() {
+        hudDragging = false;
+        if (hudDragMoved) cfg().save();
+    }
+
+    /** Follows the real cursor every frame while the HUD is dragged */
+    private void pollHudDrag() {
+        if (!hudDragging) return;
+        if (System.currentTimeMillis() - hudDragStartedAt > 400 && !hudDragMoved && !mc().isLeftMouseDown()) {
+            endHudDrag();
+            return;
+        }
+        double rx = mc().mouseX(), ry = mc().mouseY();
+        if (!hudDragMoved && Math.abs(rx - hudStartX) + Math.abs(ry - hudStartY) <= 2) return;
+        hudDragMoved = true;
+        Hud.setFreePosition(rx - hudGrabX, ry - hudGrabY, hudDragW, hudDragH);
+    }
+
+    /** True while the HUD's ghost frame is being dragged */
+    public boolean isDraggingHud() {
+        return hudDragging;
+    }
+
     /** @return true if the release belonged to the panel */
     public boolean mouseReleased(Object screen, double mx, double my, int button) {
         boolean consumed = pressConsumed;
         pressConsumed = false;
+        if (hudDragging) {
+            pollHudDrag();
+            endHudDrag();
+            return true;
+        }
         if (dragging) {
             boolean titleClick = dragFromTitle && !dragMoved;
             endDrag();
@@ -1713,6 +1766,7 @@ public final class TodoPanel {
         stopSelecting();
         settingsOpen = false;
         if (dragging) endDrag();
+        if (hudDragging) endHudDrag();
         syncTextInput(false);
     }
 
@@ -1779,6 +1833,7 @@ public final class TodoPanel {
             case BTN_HUD:
                 tip.add(tr("inventorytodo.tip.hud", onOff(s.hudEnabled)));
                 tip.add("§7" + tr("inventorytodo.tip.hud.desc"));
+                tip.add("§7" + tr("inventorytodo.help.hud_drag"));
                 break;
             case BTN_MODE:
                 tip.add(
@@ -1805,6 +1860,7 @@ public final class TodoPanel {
                 help(tip, "inventorytodo.help.move");
                 String hud = mc().hudKeyName();
                 help(tip, "inventorytodo.help.hud", hud != null ? hud : tr("inventorytodo.tip.settings"));
+                help(tip, "inventorytodo.help.hud_drag");
                 break;
             case HEADER:
                 tip.add("§7" + tr("inventorytodo.tip.drag"));
@@ -1927,8 +1983,19 @@ public final class TodoPanel {
         lastGfx = g;
         syncTextInput(true);
         pollDrag();
+        pollHudDrag();
         prepare(screen);
         updateSearchIfNeeded();
+        // the HUD's ghost frame, below the panel (and below items / tooltips where the GUI has depth)
+        try {
+            if (cfg().hudEnabled) {
+                int[] b = Hud.ghostBox;
+                boolean hot = hudDragging || (b != null && !dragging && menu == null && !insidePanel(mx, my) && inside(mx, my, b[0], b[1], b[2], b[3]));
+                Hud.renderGhost(g, hot);
+            } else Hud.ghostBox = null;
+        } catch (Throwable t) {
+            Log.error("Error while drawing the HUD frame", t);
+        }
         g.raise();
         try {
             if (cfg().minimized) drawMini(g, mx, my);
@@ -1937,7 +2004,7 @@ public final class TodoPanel {
         } catch (Throwable t) {
             Log.error("Error while drawing the panel", t);
         }
-        if (dragging || menu != null) return;
+        if (dragging || hudDragging || menu != null) return;
         if (!insidePanel(mx, my)) return;
         Object held = mc().carriedStack();
         if (held != null && !mc().isEmpty(held)) return;

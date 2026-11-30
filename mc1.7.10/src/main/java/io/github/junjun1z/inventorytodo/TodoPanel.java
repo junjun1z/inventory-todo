@@ -83,6 +83,11 @@ public final class TodoPanel {
     private float dragGrabX, dragGrabY, dragLastRawX, dragLastRawY;
     private float dragFracX, dragFracY;
 
+    // ---- dragging the HUD's ghost frame ----
+    private boolean hudDragging, hudDragMoved;
+    private float hudGrabX, hudGrabY, hudStartX, hudStartY;
+    private int hudDragW, hudDragH;
+
     // ---- row editing ----
     private GuiTextField field;
     private int editIndex = -1;
@@ -1318,7 +1323,7 @@ public final class TodoPanel {
         Hit h = hitTest(mx, my);
 
         if (prompt != null) {
-            if (h.type == HitType.NONE) return false;
+            if (h.type == HitType.NONE) return hudPress(gui, mx, my, button);
             if (h.type == HitType.PROMPT_OK) promptOk();
             else if (h.type == HitType.PROMPT_CANCEL) closePrompt();
             else if (h.type == HitType.PROMPT_FIELD && prompt.field != null) prompt.field.mouseClicked(mx, my, button);
@@ -1350,6 +1355,7 @@ public final class TodoPanel {
         }
 
         if (h.type == HitType.NONE) {
+            if (hudPress(gui, mx, my, button)) return true;
             // outside the panel: modifier + click adds the hovered inventory / recipe viewer item
             if ((button == 0 || button == 1) && isAddModifierDown()) {
                 ItemStack s = Compat.get()
@@ -1498,7 +1504,51 @@ public final class TodoPanel {
         dragGrabY = dragLastRawY - py;
     }
 
+    /** A left click on the HUD's ghost frame (outside the panel) starts dragging the HUD */
+    private boolean hudPress(GuiContainer gui, int mx, int my, int button) {
+        int[] b = TodoHud.ghostBox;
+        if (button != 0 || !TodoConfig.hudEnabled || b == null || !inside(mx, my, b[0], b[1], b[2], b[3])) return false;
+        if (mc().thePlayer.inventory.getItemStack() != null) return false; // a held item goes to the slot below
+        hudDragging = true;
+        hudDragMoved = false;
+        hudStartX = rawMouseX(gui);
+        hudStartY = rawMouseY(gui);
+        hudGrabX = hudStartX - b[0];
+        hudGrabY = hudStartY - b[1];
+        hudDragW = b[2];
+        hudDragH = b[3];
+        return true;
+    }
+
+    private void endHudDrag() {
+        hudDragging = false;
+        if (hudDragMoved) TodoConfig.saveHudPosition();
+    }
+
+    /** Follows the real cursor every frame while the HUD is dragged */
+    private void pollHudDrag(GuiContainer gui) {
+        if (!hudDragging) return;
+        if (!Mouse.isButtonDown(0)) {
+            endHudDrag();
+            return;
+        }
+        float rx = rawMouseX(gui), ry = rawMouseY(gui);
+        if (!hudDragMoved && Math.abs(rx - hudStartX) + Math.abs(ry - hudStartY) <= 2f) return;
+        hudDragMoved = true;
+        TodoHud.setFreePosition(rx - hudGrabX, ry - hudGrabY, hudDragW, hudDragH, gui.width, gui.height);
+    }
+
+    /** True while the HUD's ghost frame is being dragged */
+    public boolean isDraggingHud() {
+        return hudDragging;
+    }
+
     public void mouseUp(GuiContainer gui, int mx, int my, int button) {
+        if (hudDragging) {
+            pollHudDrag(gui);
+            if (hudDragging) endHudDrag();
+            return;
+        }
         if (!dragging) return;
         dragging = false;
         boolean titleClick = dragFromTitle && !dragMoved;
@@ -1626,6 +1676,7 @@ public final class TodoPanel {
         stopSelecting();
         dragging = false;
         dragFracX = dragFracY = 0f;
+        if (hudDragging) endHudDrag();
     }
 
     // =====================================================================
@@ -1696,6 +1747,7 @@ public final class TodoPanel {
                         "inventorytodo.tip.hud",
                         tr(TodoConfig.hudEnabled ? "inventorytodo.state.on" : "inventorytodo.state.off")));
                 tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.tip.hud.desc"));
+                tip.add(EnumChatFormatting.GRAY + tr("inventorytodo.help.hud_drag"));
                 break;
             case BTN_MODE:
                 tip.add(
@@ -1717,6 +1769,7 @@ public final class TodoPanel {
                 if (hasRecipeViewer()) addHelp(tip, "inventorytodo.help.recipe");
                 addHelp(tip, "inventorytodo.help.ingredients");
                 addHelp(tip, "inventorytodo.help.hud");
+                addHelp(tip, "inventorytodo.help.hud_drag");
                 addHelp(tip, "inventorytodo.help.reorder");
                 addHelp(tip, "inventorytodo.help.move");
                 break;
@@ -1836,8 +1889,20 @@ public final class TodoPanel {
     public void render(GuiContainer gui, int mx, int my) {
         if (!active(gui)) return;
         pollDrag(gui);
+        pollHudDrag(gui);
         prepare(gui);
         updateSearchIfNeeded();
+        // the HUD's ghost frame, below the panel
+        try {
+            int[] b = TodoHud.ghostBox;
+            boolean hot = hudDragging || (b != null && !dragging
+                && menu == null
+                && !insidePanel(mx, my)
+                && inside(mx, my, b[0], b[1], b[2], b[3]));
+            TodoHud.renderGhost(gui.width, gui.height, hot);
+        } catch (Throwable t) {
+            InventoryTodo.LOG.error("Error while drawing the HUD frame", t);
+        }
 
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);

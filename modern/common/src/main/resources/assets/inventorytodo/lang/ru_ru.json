@@ -223,5 +223,8 @@
   "inventorytodo.share.msg.kicked_other": "%s убран из «%s»",
   "inventorytodo.share.msg.not_member": "%s не участник «%s»",
   "inventorytodo.share.msg.new_owner": "%s теперь владелец «%s»",
-  "inventorytodo.share.msg.renamed": "«%s» переименован в «%s»"
+  "inventorytodo.share.msg.renamed": "«%s» переименован в «%s»",
+  "inventorytodo.hud_pos.free": "Свободно (перетащить)",
+  "inventorytodo.hud.ghost": "HUD - перетащите",
+  "inventorytodo.help.hud_drag": "Пока инвентарь открыт, рамку HUD можно перетащить"
 }

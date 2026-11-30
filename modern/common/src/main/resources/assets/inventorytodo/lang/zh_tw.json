@@ -223,5 +223,8 @@
   "inventorytodo.share.msg.kicked_other": "%s 已被移出「%s」",
   "inventorytodo.share.msg.not_member": "%s 不是「%s」的成員",
   "inventorytodo.share.msg.new_owner": "%s 現在是「%s」的擁有者",
-  "inventorytodo.share.msg.renamed": "「%s」已重新命名為「%s」"
+  "inventorytodo.share.msg.renamed": "「%s」已重新命名為「%s」",
+  "inventorytodo.hud_pos.free": "自由（拖曳）",
+  "inventorytodo.hud.ghost": "HUD - 拖曳以移動",
+  "inventorytodo.help.hud_drag": "開啟物品欄時，拖曳 HUD 的外框即可移動它"
 }

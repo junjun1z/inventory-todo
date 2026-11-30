@@ -198,3 +198,6 @@ inventorytodo.share.msg.kicked_other=%s a été retiré de « %s »
 inventorytodo.share.msg.not_member=%s n'est pas membre de « %s »
 inventorytodo.share.msg.new_owner=%s est maintenant propriétaire de « %s »
 inventorytodo.share.msg.renamed=« %s » a été renommée « %s »
+inventorytodo.hud_pos.free=Libre (glissé)
+inventorytodo.hud.ghost=HUD - glisser pour déplacer
+inventorytodo.help.hud_drag=Inventaire ouvert : glissez le cadre du HUD pour le déplacer

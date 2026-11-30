@@ -62,6 +62,31 @@ public class SelfTestMod {
     private double scaleX, scaleY, originX, originY;
     private int calX1, calY1, calMx1, calMy1, slotX, slotY;
     private int dragBeforeX, dragBeforeY;
+    private int[] hudBefore;
+    private boolean robotOk;
+
+    /** Switches the game language (resources reload synchronously on 1.7.10) */
+    private static boolean setLanguage(String code) {
+        Minecraft mc = Minecraft.getMinecraft();
+        for (Object o : mc.getLanguageManager()
+            .getLanguages()) {
+            net.minecraft.client.resources.Language l = (net.minecraft.client.resources.Language) o;
+            if (!l.getLanguageCode()
+                .equals(code)) continue;
+            mc.getLanguageManager()
+                .setCurrentLanguage(l);
+            mc.gameSettings.language = code;
+            mc.refreshResources();
+            mc.fontRenderer.setUnicodeFlag(
+                mc.getLanguageManager()
+                    .isCurrentLocaleUnicode() || mc.gameSettings.forceUnicodeFont);
+            mc.fontRenderer.setBidiFlag(
+                mc.getLanguageManager()
+                    .isCurrentLanguageBidirectional());
+            return true;
+        }
+        return false;
+    }
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent e) {
@@ -616,7 +641,7 @@ public class SelfTestMod {
                         robot.setAutoDelay(15);
                     } catch (Throwable t) {
                         info("Robot unavailable, real-input tests skipped: " + t);
-                        step = 90;
+                        step = 80;
                         return;
                     }
                     // two-point calibration between screen and window coordinates
@@ -645,14 +670,18 @@ public class SelfTestMod {
                     int sx1 = calX1, mx1 = calMx1, sy1 = calY1, my1 = calMy1;
                     int mx2 = Mouse.getX(), my2 = windowMouseTop();
                     if (mx2 == mx1 || my2 == my1) {
+                        info("window at " + org.lwjgl.opengl.Display.getX() + "," + org.lwjgl.opengl.Display.getY() + " active="
+                            + org.lwjgl.opengl.Display.isActive() + " inside=" + Mouse.isInsideWindow() + " os cursor "
+                            + java.awt.MouseInfo.getPointerInfo().getLocation());
                         info("Mouse did not move with Robot (window not focused?), real-input tests skipped");
-                        step = 90;
+                        step = 80;
                         return;
                     }
                     scaleX = 200.0 / (mx2 - mx1);
                     scaleY = 150.0 / (my2 - my1);
                     originX = sx1 - mx1 * scaleX;
                     originY = sy1 - my1 * scaleY;
+                    robotOk = true;
                     info(
                         String
                             .format("calibration scale=%.3f,%.3f origin=%.0f,%.0f", scaleX, scaleY, originX, originY));
@@ -769,10 +798,153 @@ public class SelfTestMod {
                 case 33: {
                     check("Drag ends on release", !(Boolean) get(TodoPanel.INSTANCE, "dragging"), null);
                     store().mode = TodoStore.Mode.FOLLOW;
-                    step = nei ? 40 : 49;
+                    step = 60;
                     wait = 5;
                     return;
                 }
+
+                // ---------------- HUD ghost frame: drag it with the real mouse ----------------
+                case 60:
+                    TodoConfig.hudEnabled = true;
+                    TodoConfig.hudAnchor = "BOTTOM_RIGHT";
+                    robotMoveGui(gui.width / 2, 2);
+                    step++;
+                    wait = 4;
+                    return;
+                case 61: {
+                    int[] b = TodoHud.ghostBox;
+                    check("HUD frame is drawn in the inventory", b != null, null);
+                    shot("13_hud_ghost_corner");
+                    if (b == null) {
+                        step = 69;
+                        return;
+                    }
+                    hudBefore = b.clone();
+                    robotMoveGui(b[0] + b[2] / 2, b[1] + 5);
+                    step++;
+                    wait = 4;
+                    return;
+                }
+                case 62:
+                    robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+                    step++;
+                    wait = 3;
+                    return;
+                case 63:
+                    check("Real press on the HUD frame starts dragging it", TodoPanel.INSTANCE.isDraggingHud(), null);
+                    check("... and not the panel", !(Boolean) get(TodoPanel.INSTANCE, "dragging"), null);
+                    robotMoveGui(hudBefore[0] + hudBefore[2] / 2 - 70, hudBefore[1] + 5 - 50);
+                    step++;
+                    wait = 5;
+                    return;
+                case 64: {
+                    int[] b = TodoHud.ghostBox;
+                    shot("13_hud_ghost_drag");
+                    check(
+                        "Real drag moves the HUD frame",
+                        b != null && b[0] < hudBefore[0] - 40 && b[1] < hudBefore[1] - 30,
+                        java.util.Arrays.toString(hudBefore) + " -> " + java.util.Arrays.toString(b));
+                    check("Dragging switches the HUD position to FREE", "FREE".equals(TodoConfig.hudAnchor), TodoConfig.hudAnchor);
+                    robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+                    step++;
+                    wait = 5;
+                    return;
+                }
+                case 65: {
+                    check("HUD drag ends on release", !TodoPanel.INSTANCE.isDraggingHud(), null);
+                    net.minecraftforge.common.config.Configuration re = new net.minecraftforge.common.config.Configuration(
+                        TodoConfig.config.getConfigFile());
+                    re.load();
+                    String anchor = re.get(TodoConfig.CATEGORY, "hudAnchor", "?").getString();
+                    double fx = re.get(TodoConfig.CATEGORY, "hudFreeX", -1.0).getDouble(-1);
+                    double fy = re.get(TodoConfig.CATEGORY, "hudFreeY", -1.0).getDouble(-1);
+                    check(
+                        "Free HUD position saved as screen fractions",
+                        "FREE".equals(anchor) && fx > 0 && fx < 1 && fy > 0 && fy < 1 && Math.abs(fx - TodoConfig.hudFreeX) < 1e-4,
+                        anchor + " " + fx + "," + fy);
+                    if (robotOk) robotMoveGui(gui.width / 2, 2);
+                    step++;
+                    wait = 4;
+                    return;
+                }
+                case 66: {
+                    shot("13_hud_ghost");
+                    // the panel wins where both overlap: put the HUD frame under the panel header
+                    int[] b = TodoHud.ghostBox;
+                    if (b != null) {
+                        int fw = gui.width - b[2], fh = gui.height - b[3];
+                        TodoConfig.hudFreeX = fw <= 0 ? 0 : Math.max(0, Math.min(1, (geti("px") + 10) / (double) fw));
+                        TodoConfig.hudFreeY = fh <= 0 ? 0 : Math.max(0, Math.min(1, (geti("py") + 2) / (double) fh));
+                    }
+                    step++;
+                    wait = 3;
+                    return;
+                }
+                case 67: {
+                    int[] b = TodoHud.ghostBox;
+                    int px = geti("px"), py = geti("py");
+                    boolean overlap = b != null && px + 30 >= b[0] && px + 30 < b[0] + b[2] && py + 5 >= b[1] && py + 5 < b[1] + b[3];
+                    check("HUD frame overlaps the panel header (setup)", overlap, java.util.Arrays.toString(b) + " panel " + px + "," + py);
+                    TodoPanel.INSTANCE.mouseClicked(gui, px + 30, py + 5, 0);
+                    check(
+                        "Click where panel and HUD frame overlap goes to the panel",
+                        (Boolean) get(TodoPanel.INSTANCE, "dragging") && !TodoPanel.INSTANCE.isDraggingHud(),
+                        null);
+                    Field df = TodoPanel.class.getDeclaredField("dragging");
+                    df.setAccessible(true);
+                    df.set(TodoPanel.INSTANCE, false); // no release: a title click would open the list switcher
+                    int left = GuiUtil.guiLeft(gui), top = GuiUtil.guiTop(gui);
+                    boolean onHud = b != null && left + 90 >= b[0] && left + 90 < b[0] + b[2] && top + 100 >= b[1] && top + 100 < b[1] + b[3];
+                    if (!onHud) check(
+                        "Click on the inventory outside the HUD frame is NOT consumed",
+                        !TodoPanel.INSTANCE.mouseClicked(gui, left + 90, top + 100, 0),
+                        null);
+                    // a custom position for the screenshots
+                    TodoConfig.hudFreeX = 0.98;
+                    TodoConfig.hudFreeY = 0.55; // below the achievement toast
+                    TodoConfig.saveHudPosition();
+                    step++;
+                    wait = 3;
+                    return;
+                }
+                case 68:
+                    shot("13_hud_ghost_custom");
+                    mc.displayGuiScreen(null);
+                    gui = null;
+                    step = 70;
+                    wait = 10;
+                    return;
+                case 70:
+                    shot("14_hud_custom");
+                    if (setLanguage("ja_JP")) {
+                        step++;
+                        wait = 10;
+                    } else step = 69;
+                    return;
+                case 71:
+                    shot("14_hud_custom_ja");
+                    openInv();
+                    step++;
+                    wait = 10;
+                    return;
+                case 72:
+                    if (robotOk) robotMoveGui(gui.width / 2, 2);
+                    step++;
+                    wait = 4;
+                    return;
+                case 73:
+                    shot("13_hud_ghost_ja");
+                    mc.displayGuiScreen(null);
+                    gui = null;
+                    setLanguage("en_US");
+                    step = 69;
+                    wait = 10;
+                    return;
+                case 69:
+                    if (gui == null) openInv();
+                    step = !robotOk ? 90 : nei ? 40 : 49;
+                    wait = 10;
+                    return;
 
                 // ---------------- NEI drag & drop with real input ----------------
                 case 40: {
@@ -878,8 +1050,51 @@ public class SelfTestMod {
                     step = 90;
                     return;
 
+                // ---------------- no real mouse: HUD frame through the input entry points ----------------
+                case 80:
+                    TodoConfig.hudEnabled = true;
+                    TodoConfig.hudAnchor = "BOTTOM_RIGHT";
+                    step++;
+                    wait = 3;
+                    return;
+                case 81: {
+                    int[] b = TodoHud.ghostBox;
+                    check("HUD frame is drawn in the inventory", b != null, null);
+                    shot("13_hud_ghost_corner");
+                    if (b == null) {
+                        step = 90;
+                        return;
+                    }
+                    int x = b[0] + b[2] / 2, y = b[1] + 5;
+                    boolean pressed = nei ? TodoPanel.INSTANCE.mouseClicked(gui, x, y, 0)
+                        : VanillaFrontend.instance.dispatchMouse(gui, x, y, 0, true, 0, false);
+                    check("Press on the HUD frame is consumed and starts dragging it", pressed && TodoPanel.INSTANCE.isDraggingHud(), null);
+                    check("... and not the panel", !(Boolean) get(TodoPanel.INSTANCE, "dragging"), null);
+                    if (nei) TodoPanel.INSTANCE.mouseUp(gui, x, y, 0);
+                    else VanillaFrontend.instance.dispatchMouse(gui, x, y, 0, false, 0, false);
+                    check("... release ends it", !TodoPanel.INSTANCE.isDraggingHud(), null);
+                    // what a drag stores: top-left corner -> fractions of the free space
+                    TodoHud.setFreePosition(b[0] - 70, b[1] - 50, b[2], b[3], gui.width, gui.height);
+                    TodoConfig.saveHudPosition();
+                    hudBefore = b.clone();
+                    step++;
+                    wait = 3;
+                    return;
+                }
+                case 82: {
+                    int[] b = TodoHud.ghostBox;
+                    check(
+                        "FREE position puts the frame where it was dropped",
+                        b != null && b[0] == hudBefore[0] - 70 && b[1] == hudBefore[1] - 50,
+                        java.util.Arrays.toString(hudBefore) + " -> " + java.util.Arrays.toString(b));
+                    step = 65;
+                    return;
+                }
+
                 case 90:
                     shot("10_final_tooltip");
+                    TodoConfig.hudAnchor = "BOTTOM_RIGHT";
+                    TodoConfig.saveHudPosition();
                     finish();
                     step = 999;
                     return;

@@ -32,7 +32,8 @@ public final class Settings {
         RIGHT_CENTER,
         TOP_RIGHT,
         TOP_LEFT,
-        BOTTOM_LEFT
+        BOTTOM_LEFT,
+        FREE // dragged while an inventory was open (hudFreeX / hudFreeY)
     }
 
     // ---- options ----
@@ -44,8 +45,10 @@ public final class Settings {
     /** Also count items in the container that is open (chest, backpack...) */
     public boolean countOpenContainer = true;
     public Scope scope = Scope.WORLD;
-    public boolean hudEnabled = false;
+    public boolean hudEnabled = true;
     public HudPos hudPos = HudPos.BOTTOM_RIGHT;
+    /** FREE HUD position: fraction (0..1) of the free space left / above the HUD, so edges stay edges */
+    public float hudFreeX = 1f, hudFreeY = 0.75f;
     public int hudMaxRows = 6;
     /** Hide finished rows on the HUD */
     public boolean hudHideDone = true;
@@ -92,7 +95,13 @@ public final class Settings {
         maxVisibleRows = Math.max(3, Math.min(40, maxVisibleRows));
         panelWidth = Math.max(120, Math.min(320, panelWidth));
         hudMaxRows = Math.max(1, Math.min(20, hudMaxRows));
+        hudFreeX = frac(hudFreeX, 1f);
+        hudFreeY = frac(hudFreeY, 0.75f);
         return this;
+    }
+
+    private static float frac(float v, float def) {
+        return Float.isNaN(v) ? def : Math.max(0f, Math.min(1f, v));
     }
 
     public boolean isBlocked(String name) {

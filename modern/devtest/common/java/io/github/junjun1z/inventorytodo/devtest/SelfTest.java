@@ -507,7 +507,7 @@ public final class SelfTest {
             case 34:
                 dev.screenshot("selftest_tooltip");
                 if (!robotOk) { // real mouse not available: the tooltip pixel checks need it
-                    step = 40;
+                    step = 90;
                     return;
                 }
                 tipX = geti("px") + 22;
@@ -535,6 +535,10 @@ public final class SelfTest {
             case 38: {
                 int[] n = tooltipPixels("selftest_tooltip_text", tipX, tipY);
                 check("Real mouse over a panel button draws its text tooltip", n[1] - n[0] > 40, "tooltip pixels " + n[1] + " (baseline " + n[0] + ")");
+                step = 80;
+                return;
+            }
+            case 39:
                 if (io.github.junjun1z.inventorytodo.core.RecipeViewer.any()) {
                     info("recipe viewers: " + viewerNames());
                     step = 70;
@@ -543,7 +547,108 @@ public final class SelfTest {
                     step = 40;
                 }
                 return;
+            // ---------------- HUD ghost frame: drag it with the real mouse ----------------
+            case 80:
+                cfg.mode = Settings.Mode.FOLLOW;
+                cfg.minimized = false;
+                cfg.hudEnabled = true;
+                cfg.hudPos = Settings.HudPos.BOTTOM_RIGHT;
+                cfg.save();
+                move(mc().screenWidth() / 2, 2); // away from the frame
+                step++;
+                wait = 4;
+                return;
+            case 81: {
+                int[] b = hudBox();
+                check("HUD frame is drawn in the inventory", b != null, null);
+                dev.screenshot("selftest_hud_ghost_corner");
+                if (b == null) {
+                    step = 39;
+                    return;
+                }
+                hudBefore = b.clone();
+                move(b[0] + b[2] / 2, b[1] + 5);
+                step++;
+                wait = 4;
+                return;
             }
+            case 82:
+                robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+                step++;
+                wait = 3;
+                return;
+            case 83:
+                check("Real press on the HUD frame starts dragging it", panel().isDraggingHud(), null);
+                check("... and not the panel", !(Boolean) getf("dragging"), null);
+                move(hudBefore[0] + hudBefore[2] / 2 - 70, hudBefore[1] + 5 - 50);
+                step++;
+                wait = 5;
+                return;
+            case 84: {
+                int[] b = hudBox();
+                dev.screenshot("selftest_hud_ghost_drag");
+                check("Real drag moves the HUD frame", b != null && b[0] < hudBefore[0] - 40 && b[1] < hudBefore[1] - 30,
+                    java.util.Arrays.toString(hudBefore) + " -> " + java.util.Arrays.toString(b));
+                check("Dragging switches the HUD position to Free", cfg.hudPos == Settings.HudPos.FREE, cfg.hudPos);
+                robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+                step++;
+                wait = 5;
+                return;
+            }
+            case 85: {
+                check("HUD drag ends on release", !panel().isDraggingHud(), null);
+                Settings re = readSettingsFile();
+                check("Free HUD position saved as screen fractions", re != null && re.hudPos == Settings.HudPos.FREE
+                    && Math.abs(re.hudFreeX - cfg.hudFreeX) < 1e-4 && re.hudFreeX > 0f && re.hudFreeX < 1f && re.hudFreeY > 0f && re.hudFreeY < 1f,
+                    re == null ? "unreadable" : re.hudPos + " " + re.hudFreeX + "," + re.hudFreeY);
+                move(mc().screenWidth() / 2, 2);
+                step++;
+                wait = 4;
+                return;
+            }
+            case 86: {
+                dev.screenshot("selftest_hud_ghost");
+                // the panel wins where both overlap: put the HUD frame under the panel header
+                int[] b = hudBox();
+                int px = geti("px"), py = geti("py");
+                if (b != null) {
+                    int fw = mc().screenWidth() - b[2], fh = mc().screenHeight() - b[3];
+                    cfg.hudFreeX = fw <= 0 ? 0 : Math.max(0, Math.min(1, (px + 10) / (float) fw));
+                    cfg.hudFreeY = fh <= 0 ? 0 : Math.max(0, Math.min(1, (py + 2) / (float) fh));
+                }
+                step++;
+                wait = 3;
+                return;
+            }
+            case 87: {
+                Object scr = currentScreen;
+                int[] b = hudBox();
+                int px = geti("px"), py = geti("py");
+                boolean overlap = b != null && px + 30 >= b[0] && px + 30 < b[0] + b[2] && py + 5 >= b[1] && py + 5 < b[1] + b[3];
+                check("HUD frame overlaps the panel header (setup)", overlap, java.util.Arrays.toString(b) + " panel " + px + "," + py);
+                panel().mouseClicked(scr, px + 30, py + 5, 0);
+                check("Click where panel and HUD frame overlap goes to the panel", (Boolean) getf("dragging") && !panel().isDraggingHud(), null);
+                panel().mouseReleased(scr, px + 30, py + 5, 0);
+                Field mf = TodoPanel.class.getDeclaredField("menu"); // a click on the title opens the list switcher
+                mf.setAccessible(true);
+                mf.set(panel(), null);
+                // a click on the inventory outside both frames is not taken
+                int left = mc().guiLeft(scr), top = mc().guiTop(scr);
+                boolean onHud = b != null && left + 90 >= b[0] && left + 90 < b[0] + b[2] && top + 100 >= b[1] && top + 100 < b[1] + b[3];
+                if (!onHud) check("Click on the inventory outside the HUD frame is NOT consumed", !panel().mouseClicked(scr, left + 90, top + 100, 0), null);
+                panel().mouseReleased(scr, left + 90, top + 100, 0);
+                // a custom position for the in-game HUD screenshots
+                cfg.hudFreeX = 0.98f;
+                cfg.hudFreeY = 0.1f;
+                cfg.save();
+                step = 88;
+                wait = 3;
+                return;
+            }
+            case 88:
+                dev.screenshot("selftest_hud_ghost_custom");
+                step = 39;
+                return;
             // ---------------- drag & drop from the recipe viewer (real mouse) ----------------
             case 70:
                 cfg.mode = Settings.Mode.FOLLOW;
@@ -622,7 +727,7 @@ public final class SelfTest {
                         .newInstance();
                 } catch (ClassNotFoundException e) {
                     info("No loader event injector for this target");
-                    step = 40;
+                    step = 90;
                     return;
                 }
                 Object scr = currentScreen;
@@ -645,6 +750,30 @@ public final class SelfTest {
                 step = 34;
                 return;
             }
+            case 90: {
+                // no real mouse: the HUD frame press / release through the panel's input entry points
+                Object scr = currentScreen;
+                cfg.hudEnabled = true;
+                cfg.hudPos = Settings.HudPos.BOTTOM_RIGHT;
+                cfg.save();
+                int[] b = hudBox();
+                check("HUD frame is drawn in the inventory", b != null, null);
+                if (b != null) {
+                    check("Press on the HUD frame starts dragging it", panel().mouseClicked(scr, b[0] + b[2] / 2, b[1] + 5, 0) && panel().isDraggingHud(), null);
+                    check("... release ends it", panel().mouseReleased(scr, b[0] + b[2] / 2, b[1] + 5, 0) && !panel().isDraggingHud(), null);
+                }
+                cfg.hudPos = Settings.HudPos.FREE;
+                cfg.hudFreeX = 0.98f;
+                cfg.hudFreeY = 0.1f;
+                cfg.save();
+                step = 91;
+                wait = 3;
+                return;
+            }
+            case 91:
+                dev.screenshot("selftest_hud_ghost");
+                step = 40; // the recipe viewer drag & drop needs the real mouse
+                return;
             case 40:
                 dev.closeScreen();
                 step++;
@@ -653,11 +782,45 @@ public final class SelfTest {
             case 41:
                 check("HUD stays enabled after closing", cfg.hudEnabled, null);
                 dev.screenshot("selftest_hud");
+                if (dev.setLanguage("ja_jp")) {
+                    step = 100;
+                    waited = 0;
+                    wait = 40;
+                } else {
+                    step = 42;
+                    wait = 2;
+                }
+                return;
+            case 100:
+                if (dev.reloading() || !"HUD - ドラッグで移動".equals(mc().tr("inventorytodo.hud.ghost"))) {
+                    if (++waited > 2000) step = 42;
+                    return;
+                }
+                dev.screenshot("selftest_hud_ja");
+                dev.openInventory();
                 step++;
-                wait = 2;
+                wait = 15;
+                return;
+            case 101:
+                if (robotOk) move(mc().screenWidth() / 2, 2); // opening the inventory centres the cursor: no slot tooltip in the shot
+                step = 103;
+                wait = 4;
+                return;
+            case 103:
+                dev.screenshot("selftest_hud_ghost_ja");
+                dev.closeScreen();
+                dev.setLanguage("en_us");
+                step = 102;
+                wait = 40;
+                return;
+            case 102:
+                if (dev.reloading()) return;
+                step = 42;
+                wait = 5;
                 return;
             case 42:
                 cfg.hudEnabled = false;
+                cfg.hudPos = Settings.HudPos.BOTTOM_RIGHT;
                 cfg.save();
                 finish();
                 return;
@@ -667,6 +830,24 @@ public final class SelfTest {
     }
 
     private int probeX, probeY, probes, tipX, tipY, dndBefore;
+    private int[] hudBefore;
+
+    /** The HUD ghost frame drawn in the last frame, or null */
+    private static int[] hudBox() throws Exception {
+        Field f = io.github.junjun1z.inventorytodo.core.Hud.class.getDeclaredField("ghostBox");
+        f.setAccessible(true);
+        int[] b = (int[]) f.get(null);
+        return b == null ? null : b.clone();
+    }
+
+    /** settings.json as saved on disk */
+    private static Settings readSettingsFile() {
+        try (java.io.Reader r = Files.newBufferedReader(mc().configDir().resolve("settings.json"), StandardCharsets.UTF_8)) {
+            return new com.google.gson.Gson().fromJson(r, Settings.class);
+        } catch (Exception e) {
+            return null;
+        }
+    }
     private boolean robotOk;
     private Object dndItem;
 

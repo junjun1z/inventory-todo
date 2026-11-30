@@ -223,5 +223,8 @@
   "inventorytodo.share.msg.kicked_other": "%s fue quitado de '%s'",
   "inventorytodo.share.msg.not_member": "%s no es miembro de '%s'",
   "inventorytodo.share.msg.new_owner": "%s es ahora el dueño de '%s'",
-  "inventorytodo.share.msg.renamed": "'%s' ahora se llama '%s'"
+  "inventorytodo.share.msg.renamed": "'%s' ahora se llama '%s'",
+  "inventorytodo.hud_pos.free": "Libre (arrastrado)",
+  "inventorytodo.hud.ghost": "HUD - arrastra para mover",
+  "inventorytodo.help.hud_drag": "Con el inventario abierto, arrastra el marco del HUD para moverlo"
 }

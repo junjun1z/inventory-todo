@@ -96,3 +96,15 @@ Known limits (unchanged)
 - addshare.py (McImpl sharing block generator), refclick.py (chatCommandAt refactor), devshare.py (devtest methods),
   st.sh <instance> <jar> [flag] [server] (self-test runner; uses saves/invtodo_share via --world if present).
 - Test instances without a world: copy saves/invtodo_share from InvTodoTest_1.20.1_Forge (delete its data/inventorytodo).
+
+## Movable HUD (1.3, after sharing)
+- HUD is ON by default for new installs (modern `Settings.hudEnabled`; 1.7.10 `TodoConfig.hudEnabled` already was).
+- While a container screen is open the panel's render hook draws a ghost of the HUD ("HUD - drag to move", dashed
+  outline) at its real position; a left click on it (outside the panel, nothing held) drags it. The panel wins where
+  both overlap. No loader changes: everything goes through TodoPanel's render / mouseClicked / mouseReleased.
+- New HUD position "Free" (`HudPos.FREE`; 1.7.10 `hudAnchor=FREE`). Dragging switches to it. Stored as fractions of
+  the free space (`hudFreeX/Y` = x / (screenW - hudW)), so a HUD at an edge stays at that edge when the resolution,
+  GUI scale or HUD size changes; clamped on screen.
+- Strings: tools/translations_hud.py (hud_pos.free, hud.ghost, help.hud_drag; both outputs).
+- Self-test: real-mouse HUD drag (press / move / release, panel-overlap, click outside); without a working Robot the
+  same through the input entry points. Screenshots selftest_hud_ghost*.png / selftest_hud*.png (+ _ja).

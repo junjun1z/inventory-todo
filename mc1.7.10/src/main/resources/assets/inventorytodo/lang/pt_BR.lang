@@ -198,3 +198,6 @@ inventorytodo.share.msg.kicked_other=%s foi removido de '%s'
 inventorytodo.share.msg.not_member=%s não é membro de '%s'
 inventorytodo.share.msg.new_owner=%s agora é o dono de '%s'
 inventorytodo.share.msg.renamed='%s' foi renomeada para '%s'
+inventorytodo.hud_pos.free=Livre (arrastado)
+inventorytodo.hud.ghost=HUD - arraste para mover
+inventorytodo.help.hud_drag=Com o inventário aberto, arraste a moldura do HUD para movê-lo

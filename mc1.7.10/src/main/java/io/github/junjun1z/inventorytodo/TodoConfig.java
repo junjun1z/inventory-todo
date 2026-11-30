@@ -30,8 +30,10 @@ public final class TodoConfig {
     public static boolean ignoreNbtWhenTargetHasNone = true;
     /** Show unfinished rows on the HUD while playing (can also be toggled with the "H" button or a key) */
     public static boolean hudEnabled = true;
-    /** HUD corner: TOP_LEFT / TOP_RIGHT / BOTTOM_LEFT / BOTTOM_RIGHT */
+    /** HUD corner: TOP_LEFT / TOP_RIGHT / BOTTOM_LEFT / BOTTOM_RIGHT, or FREE (dragged, hudFreeX / hudFreeY) */
     public static String hudAnchor = "BOTTOM_RIGHT";
+    /** FREE HUD position: fraction (0..1) of the free space left / above the HUD, so edges stay edges */
+    public static double hudFreeX = 1, hudFreeY = 0.75;
     public static int hudOffsetX = 4;
     public static int hudOffsetY = 4;
     public static int hudMaxRows = 6;
@@ -98,9 +100,13 @@ public final class TodoConfig {
                 CATEGORY,
                 "hudAnchor",
                 "BOTTOM_RIGHT",
-                "Screen corner for the HUD list",
-                new String[] { "TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT" }),
+                "Screen corner for the HUD list. FREE = where it was dragged (drag its frame while an inventory is open)",
+                new String[] { "TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT", "FREE" }),
             "hudAnchor").getString();
+        hudFreeX = cfg.get(CATEGORY, "hudFreeX", 1.0, "FREE HUD position: 0 = left edge, 1 = right edge", 0.0, 1.0)
+            .getDouble(1.0);
+        hudFreeY = cfg.get(CATEGORY, "hudFreeY", 0.75, "FREE HUD position: 0 = top edge, 1 = bottom edge", 0.0, 1.0)
+            .getDouble(0.75);
         hudOffsetX = cfg.get(CATEGORY, "hudOffsetX", 4, "HUD distance from the screen edge (horizontal)", 0, 2000)
             .getInt();
         hudOffsetY = cfg.get(CATEGORY, "hudOffsetY", 4, "HUD distance from the screen edge (vertical)", 0, 2000)
@@ -140,6 +146,18 @@ public final class TodoConfig {
             .set(chatOnSharedDone);
         config.get(CATEGORY, "blockedPlayers", new String[0])
             .set(blocked.toArray(new String[0]));
+        config.save();
+    }
+
+    /** Saves the HUD position after it was dragged */
+    public static void saveHudPosition() {
+        if (config == null) return;
+        config.get(CATEGORY, "hudAnchor", "BOTTOM_RIGHT")
+            .set(hudAnchor);
+        config.get(CATEGORY, "hudFreeX", 1.0)
+            .set(hudFreeX);
+        config.get(CATEGORY, "hudFreeY", 0.75)
+            .set(hudFreeY);
         config.save();
     }
 

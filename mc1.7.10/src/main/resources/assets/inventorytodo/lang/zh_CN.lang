@@ -198,3 +198,6 @@ inventorytodo.share.msg.kicked_other=%s 已被移出“%s”
 inventorytodo.share.msg.not_member=%s 不是“%s”的成员
 inventorytodo.share.msg.new_owner=%s 现在是“%s”的所有者
 inventorytodo.share.msg.renamed=“%s”已重命名为“%s”
+inventorytodo.hud_pos.free=自由（拖动）
+inventorytodo.hud.ghost=HUD - 拖动以移动
+inventorytodo.help.hud_drag=打开物品栏时，拖动 HUD 的边框即可移动它
