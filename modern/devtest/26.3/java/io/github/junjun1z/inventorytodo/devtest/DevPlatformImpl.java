@@ -205,6 +205,21 @@ public class DevPlatformImpl implements DevPlatform {
         }
     }
 
+    @Override
+    public void parkMouse() {
+        try {
+            double s = mc().getWindow().getGuiScale();
+            java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            fx.setAccessible(true);
+            fy.setAccessible(true);
+            fx.setDouble(mc().mouseHandler, 1);
+            fy.setDouble(mc().mouseHandler, (mc().getWindow().getGuiScaledHeight() - 1) * s);
+        } catch (Throwable t) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("park mouse: " + t);
+        }
+    }
+
     /** Draws the pointer (the real one is not in the framebuffer) */
     static void drawCursor(net.minecraft.client.gui.GuiGraphicsExtractor g) {
         if (!gifShow) return;

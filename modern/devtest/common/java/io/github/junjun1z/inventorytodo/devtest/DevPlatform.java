@@ -47,6 +47,9 @@ public interface DevPlatform {
     /** GIF scene: moves the player to a good looking place. Default: nothing. */
     default void gifPlace() {}
 
+    /** Moves the game's mouse to the bottom-left corner (no hover tooltips in screenshots). Default: nothing. */
+    default void parkMouse() {}
+
     /** Brings the game window to the front (so real input reaches it) */
     void focusWindow();
 

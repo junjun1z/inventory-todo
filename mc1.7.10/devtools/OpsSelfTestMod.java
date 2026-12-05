@@ -272,7 +272,7 @@ public class OpsSelfTestMod {
                 serverPlayer().inventory.clearInventory(null, -1);
                 serverPlayer().inventoryContainer.detectAndSendChanges();
             });
-            for (String c : new String[] { "time set 1000", "weather clear", "gamerule doDaylightCycle false" }) cmd(c);
+            for (String c : new String[] { "time set 1000", "weather clear", "gamerule doDaylightCycle false", "difficulty 0" }) cmd(c);
             for (String c : new String[] { "personalList true", "hudForceServerList false", "tabNameServer default", "sharedLists true" })
                 cmd("invtodo opconfig " + c);
             TodoConfig.hudSource = "CURRENT";

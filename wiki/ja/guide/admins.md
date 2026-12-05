@@ -96,7 +96,7 @@ OP はパネルからもサーバーのリストを管理できます。OP が�
 アイテム行は、プレイヤーがアイテムを持つと自動で完了します。テキスト行はあなたが完了にします：
 
 ```
-/invtodo opdone oplistfor Quest- @a[distance=..64] text "Defeat the Wither"
+/invtodo opdone oplistfor Quest- @a[distance=..64] text "ウィザーを倒す"
 ```
 
 ![クエストを完了にするコマンドブロック](/images/ja/ops-cmdblock.webp)
@@ -110,7 +110,7 @@ OP はパネルからもサーバーのリストを管理できます。OP が�
 `opcheck` は何も変えずに一致する行を数え、その結果でコンパレーターを動かせます。このコマンドを入れたコマンドブロック、その後ろにコンパレーター、さらにその先に次の章のコマンドブロックを置きます：
 
 ```
-/invtodo opcheck oplistfor Quest- @p text "Defeat the Wither" done
+/invtodo opcheck oplistfor Quest- @p text "ウィザーを倒す" done
 ```
 
 いちばん近いプレイヤーがその行を完了していると、コンパレーターが反応します。複数のプレイヤーが当てはまるセレクター（`@a`）では、結果は完了しているプレイヤーの数なので、人数と比べれば（`execute if score` などで）「全員終わった」を調べられます。

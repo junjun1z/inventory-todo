@@ -200,6 +200,22 @@ public final class OpsSelfTest {
         u.invoke(m);
     }
 
+    /** Row texts in the game language (the Japanese wiki screenshots show Japanese rows) */
+    private String L(String en) {
+        if (!"自分".equals(mc().tr("inventorytodo.tab.mine"))) return en;
+        switch (en) {
+            case "Defeat the boss": return "ボスを倒す";
+            case "My own note": return "自分のメモ";
+            case "Bring torches": return "たいまつを集める";
+            case "Talk to the guide": return "案内人と話す";
+            case "Build the roof": return "屋根を作る";
+            case "Defeat the Wither": return "ウィザーを倒す";
+            case "Find a stronghold": return "要塞を見つける";
+            case "Quests": return "クエスト";
+            default: return en;
+        }
+    }
+
     private TodoEntry row(String text) {
         for (TodoEntry e : store().personal) if (text.equals(e.text) || (e.item != null && text.equals(mc().registryId(e.item)))) return e;
         return null;
@@ -278,15 +294,15 @@ public final class OpsSelfTest {
         // ---- OP commands from the console
         add("console: opadd item", 40, () -> {
             srv("invtodo opadd @a item minecraft:gold_ingot 3");
-            srv("invtodo opadd @a text \"Defeat the boss\" once");
-            srv("invtodo opadd @a text \"Defeat the boss\" once");
+            srv("invtodo opadd @a text \"" + L(L("Defeat the boss")) + "\" once");
+            srv("invtodo opadd @a text \"" + L(L("Defeat the boss")) + "\" once");
             return true;
         });
         add("console: rows arrive", 10, () -> {
-            TodoEntry g = row("minecraft:gold_ingot"), t = row("Defeat the boss");
+            TodoEntry g = row("minecraft:gold_ingot"), t = row(L("Defeat the boss"));
             if ((g == null || t == null) && stepTicks < 100) return false;
             check("opadd item arrives as an OP row", g != null && g.op && g.target == 3, rows());
-            check("once: only one text row", t != null && t.op && countText("Defeat the boss") == 1, rows());
+            check("once: only one text row", t != null && t.op && countText(L("Defeat the boss")) == 1, rows());
             check("OP row is locked (cannot delete, edit or tick)", g != null && Rules.locked(g) && !Rules.canDelete(g) && !Rules.canEdit(g) && !Rules
                 .canTick(g), null);
             check("player text row stays editable", Rules.canAdd() && Rules.canReorder(), null);
@@ -294,7 +310,7 @@ public final class OpsSelfTest {
         });
         add("screenshot: locked rows", 10, () -> {
             if (!openInventory()) return false;
-            store().personal.add(TodoEntry.note("My own note"));
+            store().personal.add(TodoEntry.note(L("My own note")));
             store().savePersonal();
             return true;
         });
@@ -304,11 +320,11 @@ public final class OpsSelfTest {
             return true;
         });
         add("console: opdone text", 40, () -> {
-            srv("invtodo opdone @a text \"Defeat the boss\"");
+            srv("invtodo opdone @a text \"" + L(L("Defeat the boss")) + "\"");
             return true;
         });
         add("opdone arrives", 10, () -> {
-            TodoEntry t = row("Defeat the boss");
+            TodoEntry t = row(L("Defeat the boss"));
             if ((t == null || !t.isDone()) && stepTicks < 100) return false;
             check("opdone -> row done", t != null && t.isDone(), rows());
             check("deleteDoneOpRows: done OP row can be deleted", t != null && Rules.canDelete(t), null);
@@ -320,8 +336,8 @@ public final class OpsSelfTest {
             return true;
         });
         add("auto removed", 10, () -> {
-            if ((row("Defeat the boss") != null || row("minecraft:gold_ingot") != null) && stepTicks < 200) return false;
-            check("autoRemoveDoneOpRows: done OP rows disappear (opdone + items held)", row("Defeat the boss") == null && row(
+            if ((row(L("Defeat the boss")) != null || row("minecraft:gold_ingot") != null) && stepTicks < 200) return false;
+            check("autoRemoveDoneOpRows: done OP rows disappear (opdone + items held)", row(L("Defeat the boss")) == null && row(
                 "minecraft:gold_ingot") == null, rows());
             srv("invtodo opconfig autoRemoveDoneOpRows false");
             srv("invtodo opclear @a silent");
@@ -416,16 +432,16 @@ public final class OpsSelfTest {
             check("createfor: the player's own list is shown", l != null && l.name.equals("Quest-" + mc().playerName()), l == null ? null : l.name);
             check("server list (no owner)", l != null && l.managed && "Quest-".equals(l.prefix), l == null ? null : l.prefix);
             srv("invtodo opadd oplistfor Quest- @a item minecraft:emerald 2");
-            srv("invtodo opadd @a text \"Bring torches\" silent");
+            srv("invtodo opadd @a text \"" + L(L("Bring torches")) + "\" silent");
             return true;
         });
         add("createfor: row", 10, () -> {
             ShareClient.SharedList l = sc().active();
             boolean has = false;
             if (l != null) for (TodoEntry e : l.rows) if (e.item != null && "minecraft:emerald".equals(mc().registryId(e.item)) && e.op) has = true;
-            if ((!has || row("Bring torches") == null) && stepTicks < 100) return false;
+            if ((!has || row(L("Bring torches")) == null) && stepTicks < 100) return false;
             check("oplistfor target -> the player's list of that prefix", has, rows());
-            check("player target -> always the personal list", row("Bring torches") != null, null);
+            check("player target -> always the personal list", row(L("Bring torches")) != null, null);
             Commands.run("sharelist create Base");
             return true;
         });
@@ -457,7 +473,7 @@ public final class OpsSelfTest {
         });
         add("tabs: picker screenshot", 10, () -> {
             if (stepTicks < 3) return false;
-            if (shots) dev.screenshot("ops_tabs_picker");
+            if (shots || mp) dev.screenshot("ops_tabs_picker");
             dev.closeScreen();
             srv("invtodo opswitch @a personal");
             return true;
@@ -465,7 +481,7 @@ public final class OpsSelfTest {
         add("opswitch personal", 10, () -> {
             if (sc().active() != null && stepTicks < 100) return false;
             check("opswitch personal", sc().active() == null, null);
-            srv("invtodo opadd oplistfor Quest- @a text \"Talk to the guide\" silent");
+            srv("invtodo opadd oplistfor Quest- @a text \"" + L(L("Talk to the guide")) + "\" silent");
             return true;
         });
         add("unseen: ! on the Server tab", 10, () -> {
@@ -476,7 +492,7 @@ public final class OpsSelfTest {
         add("unseen: screenshot", 10, () -> {
             if (!openInventory()) return false;
             if (stepTicks < 5) return false;
-            if (shots) dev.screenshot("ops_tabs_unseen");
+            if (shots || mp) dev.screenshot("ops_tabs_unseen");
             dev.closeScreen();
             srv("invtodo opswitch @a oplistfor Quest- silent");
             return true;
@@ -486,12 +502,12 @@ public final class OpsSelfTest {
             if ((l == null || !l.managed) && stepTicks < 100) return false;
             check("opswitch oplistfor", l != null && l.managed, null);
             check("opened list: ! gone", !sc().tabUnseen(ShareClient.TAB_SERVER), null);
-            srv("invtodo opconfig tabNameServer Quests");
+            srv("invtodo opconfig tabNameServer " + L("Quests"));
             return true;
         });
         add("tab name", 10, () -> {
-            if (!"Quests".equals(sc().tabName(ShareClient.TAB_SERVER)) && stepTicks < 100) return false;
-            check("tab name set by the server", "Quests".equals(sc().tabName(ShareClient.TAB_SERVER)), sc().tabName(ShareClient.TAB_SERVER));
+            if (!L("Quests").equals(sc().tabName(ShareClient.TAB_SERVER)) && stepTicks < 100) return false;
+            check("tab name set by the server", L("Quests").equals(sc().tabName(ShareClient.TAB_SERVER)), sc().tabName(ShareClient.TAB_SERVER));
             srv("invtodo opconfig personalList off");
             return true;
         });
@@ -516,23 +532,28 @@ public final class OpsSelfTest {
             check("personalList off: personal list not on the HUD", !Hud.devTitles()
                 .toString()
                 .contains(sc().tabName(ShareClient.TAB_MINE)), Hud.devTitles());
+            return true;
+        });
+        add("hud: lists for the pins", 10, () -> {
+            // after the blocked add reached the server (it went to the shown shared list)
             srv("invtodo opconfig personalList on");
             srv("invtodo opconfig hudForceServerList on");
             srv("invtodo opclear sharelist Base silent");
             srv("invtodo opadd sharelist Base item minecraft:oak_log 32 silent");
-            srv("invtodo opadd sharelist Base text \"Build the roof\" silent");
+            srv("invtodo opadd sharelist Base text \"" + L(L("Build the roof")) + "\" silent");
             return true;
         });
         add("hud: pins and forced server list", 10, () -> {
             List<String> t = Hud.devTitles();
             if ((t.size() < 3 || !sc().serverConfig().hudForceServerList) && stepTicks < 100) return false;
             check("hud: forced server list on top, then the pins", t.size() == 3 && t.get(0)
-                .startsWith("Quests: ") && t.get(1)
+                .startsWith(L("Quests") + ": ") && t.get(1)
                     .equals(sc().tabName(ShareClient.TAB_MINE)) && t.get(2)
                         .endsWith(": Base"), t);
             return true;
         });
         add("hud: screenshot", 10, () -> {
+            if (shots) dev.clearOverlays();
             if (stepTicks < 5) return false;
             dev.screenshot("ops_hud_pinned");
             Settings cfg = Core.settings();
@@ -546,10 +567,11 @@ public final class OpsSelfTest {
             List<String> t = Hud.devTitles();
             if ((t.size() != 1 || sc().serverConfig().hudForceServerList) && stepTicks < 100) return false;
             check("hud: current list with its header", t.size() == 1 && t.get(0)
-                .startsWith("Quests: "), t);
+                .startsWith(L("Quests") + ": "), t);
             return true;
         });
         add("hud: header screenshot", 10, () -> {
+            if (shots) dev.clearOverlays();
             if (stepTicks < 5) return false;
             dev.screenshot("ops_hud_header");
             Settings cfg = Core.settings();
@@ -597,7 +619,7 @@ public final class OpsSelfTest {
         add("show all oplists: screenshot", 10, () -> {
             if (!sc().isOp()) return true;
             if (stepTicks < 3) return false;
-            if (shots) dev.screenshot("ops_server_picker_all");
+            if (shots || mp) dev.screenshot("ops_server_picker_all");
             dev.closeScreen();
             sc().setShowAllOplists(false);
             return true;
@@ -649,6 +671,10 @@ public final class OpsSelfTest {
             if (!sc().isOp()) return true;
             ServerSettingsScreen ss = ServerSettingsScreen.current;
             if ((ss == null || ss.frames() < 3) && stepTicks < 100) return false;
+            if (ss != null) {
+                dev.parkMouse(); // no tooltip in the picture
+                if (ss.frames() < 8 && stepTicks < 100) return false;
+            }
             check("opconfig opens the server settings screen", ss != null && ss.area("val:playersCanDeleteOpRows") != null && ss.area("val:maxChestRows") != null, ss == null ? null : ss.areaIds());
             if (ss == null) return true;
             dev.screenshot("ops_settings");
@@ -716,19 +742,20 @@ public final class OpsSelfTest {
             }
             ss.field("tabNameServer")
                 .setText("");
-            for (char ch : "Quests".toCharArray()) ss.typed(ch);
+            for (char ch : L("Quests").toCharArray()) ss.typed(ch);
             ss.key(io.github.junjun1z.inventorytodo.core.Keys.ENTER);
             return true;
         });
         add("opconfig screen: text set", 10, () -> {
             if (!sc().isOp() || ServerSettingsScreen.current == null) return true;
             ShareServer.Config c = sc().serverConfig();
-            if (!"Quests".equals(c.tabNameServer) && stepTicks < 100) return false;
-            check("settings screen text field sets a tab name", "Quests".equals(c.tabNameServer), c.tabNameServer);
+            if (!L("Quests").equals(c.tabNameServer) && stepTicks < 100) return false;
+            check("settings screen text field sets a tab name", L("Quests").equals(c.tabNameServer), c.tabNameServer);
             return true;
         });
         add("opconfig screen: text screenshot", 10, () -> {
             if (!sc().isOp() || ServerSettingsScreen.current == null) return true;
+            dev.parkMouse();
             if (stepTicks < 5) return false;
             dev.screenshot("ops_settings_text");
             check("text field refuses more than 12 characters", !ServerSettingsScreen.current.setValue("tabNameServer", "Thirteen char"), null);
@@ -774,8 +801,8 @@ public final class OpsSelfTest {
                 return true;
             });
             add("shots: fill", 20, () -> {
-                slot(2, 0, named("Defeat the Wither"), 1);
-                slot(2, 1, named("Find a stronghold"), 1);
+                slot(2, 0, named(L("Defeat the Wither")), 1);
+                slot(2, 1, named(L("Find a stronghold")), 1);
                 slot(2, 2, "minecraft:diamond", 8);
                 slot(2, 3, "minecraft:iron_ingot", 32);
                 slot(2, 4, "minecraft:ender_eye", 12);
@@ -792,7 +819,7 @@ public final class OpsSelfTest {
                 dev.screenshot("ops_chest");
                 dev.closeScreen();
                 at("setblock ~2 ~ ~ minecraft:air");
-                at("setblock ~2 ~ ~ minecraft:command_block{Command:\"invtodo opdone @p text \\\"Defeat the Wither\\\"\"}");
+                at("setblock ~2 ~ ~ minecraft:command_block{Command:\"invtodo opdone @p text \\\"" + L(L("Defeat the Wither")) + "\\\"\"}");
                 return true;
             });
             add("shots: open command block", 30, () -> {
@@ -806,7 +833,7 @@ public final class OpsSelfTest {
                 return true;
             });
             add("shots: quest done", 20, () -> {
-                TodoEntry t = row("Defeat the Wither");
+                TodoEntry t = row(L("Defeat the Wither"));
                 if ((t == null || !t.isDone()) && stepTicks < 100) return false;
                 check("command block opdone ticks the quest row", t != null && t.isDone(), rows());
                 srv("gamemode survival @p");

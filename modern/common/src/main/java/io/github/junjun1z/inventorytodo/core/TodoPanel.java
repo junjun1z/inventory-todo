@@ -296,12 +296,38 @@ public final class TodoPanel {
         if (tabs.isEmpty()) return out;
         int n = tabs.size(), avail = pw - 4 - 2 * (n - 1), need = 0;
         int[] w = new int[n];
-        for (int i = 0; i < n; i++) need += w[i] = textW(tabLabel(tabs.get(i))) + 6 + (unseenMark(tabs.get(i)) ? 5 : 0);
+        tightTabs = false;
+        for (int i = 0; i < n; i++) need += w[i] = textW(tabLabel(tabs.get(i))) + (unseenMark(tabs.get(i)) ? 5 : 0);
+        if (need + 4 * n > avail) {
+            // narrow panel: the list marker without its space
+            tightTabs = true;
+            need = 0;
+            for (int i = 0; i < n; i++) need += w[i] = textW(tabLabel(tabs.get(i))) + (unseenMark(tabs.get(i)) ? 5 : 0);
+        }
+        // padding 6, then 4, then 2 when the panel is narrow
+        int pad = need + 6 * n <= avail ? 6 : need + 4 * n <= avail ? 4 : 2;
+        need += pad * n;
+        for (int i = 0; i < n; i++) w[i] += pad;
+        if (need > avail) {
+            // still too wide: only the widest tabs give up width (short names and the "!" stay whole)
+            int[] sorted = w.clone();
+            java.util.Arrays.sort(sorted);
+            int rest = avail, left = n, cap = Integer.MAX_VALUE;
+            for (int v : sorted) {
+                if (v * left <= rest) {
+                    rest -= v;
+                    left--;
+                } else {
+                    cap = Math.max(14, rest / left);
+                    break;
+                }
+            }
+            for (int i = 0; i < n; i++) w[i] = Math.min(w[i], cap);
+        }
         int x = px + 2;
         for (int i = 0; i < n; i++) {
-            int bw = need <= avail ? w[i] : Math.max(14, w[i] * avail / Math.max(1, need));
-            out.add(new int[] { tabs.get(i), x, bw });
-            x += bw + 2;
+            out.add(new int[] { tabs.get(i), x, w[i] });
+            x += w[i] + 2;
         }
         return out;
     }
@@ -314,8 +340,10 @@ public final class TodoPanel {
     /** Tab text: its name, plus a marker on the shown Shared / Server tab (click again = list picker) */
     private String tabLabel(int tab) {
         String name = share().tabName(tab);
-        return tab != ShareClient.TAB_MINE && tab == viewTab() ? name + " \u25be" : name;
+        return tab != ShareClient.TAB_MINE && tab == viewTab() ? name + (tightTabs ? "\u25be" : " \u25be") : name;
     }
+
+    private boolean tightTabs;
 
     private int footerH() {
         return selecting && prompt == null && !settingsOpen && !searchOpen ? SEL_FOOTER_H : FOOTER_H;
@@ -2457,8 +2485,8 @@ public final class TodoPanel {
                 g.fill(x, y + 2, x + w, y + TABS_H, hover ? 0x30FFFFFF : 0x18FFFFFF);
             } else g.fill(x, y + 2, x + w, y + TABS_H - 1, hover ? C_BTN_HOVER : C_BTN);
             String label = tabLabel(t[0]);
-            String fit = g.trim(label, w - 4 - (unseenMark(t[0]) ? 5 : 0));
-            if (fit.length() < label.length() && label.endsWith(" ▾")) fit = g.trim(label, Math.max(0, w - 4 - g.textWidth("▾"))) + "▾";
+            String fit = g.trim(label, w - 2 - (unseenMark(t[0]) ? 5 : 0));
+            if (fit.length() < label.length() && label.endsWith("▾")) fit = g.trim(label, Math.max(0, w - 2 - (unseenMark(t[0]) ? 5 : 0) - g.textWidth("▾"))) + "▾";
             boolean mark = unseenMark(t[0]);
             int tw = g.textWidth(fit) + (mark ? 5 : 0);
             g.text(fit, x + (w - tw) / 2, y + 3, on ? 0xFFFFFF55 : 0xFFD0D0E0, on);
