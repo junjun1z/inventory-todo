@@ -97,7 +97,7 @@ public final class ServerGameImpl implements ServerGame {
             }
             sender.setCommandStat(CommandResultStats.Type.QUERY_RESULT, n);
             for (int i = 0; i < errs.size() - (n == 0 ? 1 : 0); i++) say(sender, "\u00a7c" + errs.get(i));
-            if (n == 0) throw new CommandException(errs.isEmpty() ? "Inventory ToDo: nothing changed" : errs.get(errs.size() - 1));
+            if (n == 0) throw new CommandException(errs.isEmpty() ? (args.length > 0 && "opcheck".equalsIgnoreCase(args[0]) ? "Inventory ToDo: no match (0)" : "Inventory ToDo: nothing changed") : errs.get(errs.size() - 1));
         }
 
         private static List<String> complete(String[] args) {

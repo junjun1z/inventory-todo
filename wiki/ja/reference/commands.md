@@ -26,6 +26,7 @@ Tab 補完は Forge 1.14–1.17.1 と Fabric 1.14–1.16.1 以外のすべての
 | `/invtodo remove chest` | そのコンテナで `add chest` が追加する行をちょうど削除 |
 | `/invtodo clear` | 全行を削除 |
 | `/invtodo clear done` | 完了した行だけ削除 |
+| `/invtodo show` | 表示中のリストをチャットに出す（サーバーに mod がなくても使える） |
 
 アイテム ID は、そのバージョンの `/give` と同じ書き方で、データも書けます：
 
@@ -40,27 +41,31 @@ Tab 補完は Forge 1.14–1.17.1 と Fabric 1.14–1.16.1 以外のすべての
 
 **`add chest`**：同じアイテムは 1 行にまとめられ、合計が目標数になります。**名前を付けた紙** は、その名前のテキスト行になります。サーバーに mod があれば、見ているコンテナ（10 ブロック以内）をサーバーが読み取ります。ない場合は、先に一度そのコンテナを開いてください（中身を覚えておきます）。
 
-サーバーが編集を禁止している（`playersCanEdit`）ときは、個人リストに対するこれらのコマンドは拒否されます。OP が追加した行は保護されています。→ [サーバー設定](/ja/reference/server-config)
+サーバーが編集（`playersCanEdit`）や個人リスト（`personalList`）を無効にしているときは、個人リストに対するこれらのコマンドは拒否されます。OP が追加した行は保護されています。→ [サーバー設定](/ja/reference/server-config)
 
 ## 共有コマンド
 
 | コマンド | 働き |
 |---|---|
 | `/invtodo help` | コマンドの一覧（`/invtodo` だけでも同じ） |
-| `/invtodo share create <名前>` | 個人リスト全体から共有リストを作る |
-| `/invtodo share invite <プレイヤー>` | 表示中の共有リストにプレイヤーを招待 |
-| `/invtodo share accept` | 最新の招待を受ける |
-| `/invtodo share decline` | 最新の招待を断る |
-| `/invtodo share leave` | 表示中の共有リストから抜ける |
-| `/invtodo share kick <プレイヤー>` | メンバーを外す（オーナーのみ） |
-| `/invtodo share disband` | 表示中の共有リストを全員分削除（オーナーのみ） |
-| `/invtodo share owner <プレイヤー>` | ほかのメンバーをオーナーにする（オーナーのみ） |
-| `/invtodo share list` | 参加している共有リストとメンバー（`*` = オーナー、緑 = オンライン） |
-| `/invtodo switch <名前>` | パネルと HUD に表示するリストを切り替え。`personal` で個人リスト |
+| `/invtodo sharelist create <名前>` | 個人リスト全体から共有リストを作る |
+| `/invtodo sharelist invite <プレイヤー>` | 表示中の共有リストにプレイヤーを招待 |
+| `/invtodo sharelist accept` | 最新の招待を受ける |
+| `/invtodo sharelist decline` | 最新の招待を断る |
+| `/invtodo sharelist leave` | 表示中の共有リストから抜ける |
+| `/invtodo sharelist kick <プレイヤー>` | メンバーを外す（オーナーのみ） |
+| `/invtodo sharelist disband` | 表示中の共有リストを全員分削除（オーナーのみ） |
+| `/invtodo sharelist owner <プレイヤー>` | ほかのメンバーをオーナーにする（オーナーのみ） |
+| `/invtodo sharelist list` | 参加している共有リストとメンバー（`*` = オーナー、緑 = オンライン） |
+| `/invtodo switch personal` | パネルと HUD に個人リストを表示 |
+| `/invtodo switch sharelist <名前>` | 参加している共有リストを表示 |
+| `/invtodo switch oplist <名前>` | 参加しているサーバーのリストを表示 |
+| `/invtodo switch oplistfor <接頭辞>` | その接頭辞で作られた自分用のサーバーのリスト（`oplist createfor`）を表示 |
+| `/invtodo switch <名前>` | 名前でリストを表示 |
 | `/invtodo block <プレイヤー>` | プレイヤーからのリストと招待を無視 |
 | `/invtodo unblock <プレイヤー>` | ブロックを解除 |
 
-- `share` と `switch` はサーバーに mod が必要です。サーバーにないときはヘルプにも出ません。
+- `sharelist` と `switch` はサーバーに mod が必要です。サーバーにないときはヘルプにも出ません。（1.3 の `share` も `sharelist` の隠し別名として使えます）
 - スペースを含む名前は引用符で囲みます：`/invtodo switch "Team Base"`。
 - `invite`・`leave`・`kick`・`disband`・`owner` は、いま表示している共有リストが対象です。
 - 行の送信やコピーのコマンドはありません。パネルから行ってください。
@@ -80,26 +85,46 @@ OP（権限レベル 2）、サーバーコンソール、**コマンドブロ�
 | `/invtodo opdone <対象> item\|text ... [silent]` | 一致する行を完了にする（クエスト） |
 | `/invtodo opundone <対象> item\|text ... [silent]` | 未完了に戻す |
 | `/invtodo opview <対象>` | リストをチャットに表示 |
-| `/invtodo opshare create <名前> [オーナー]` | 共有リストを作る。オーナーなしなら **サーバー管理** のリスト（メンバーは抜けたり招待したりできない） |
-| `/invtodo opshare createfor <プレイヤー> [接頭辞]` | プレイヤーごとにサーバー管理のリストを 1 つ作る。名前は `<接頭辞><プレイヤー>`（既定の接頭辞は `ToDo-`） |
-| `/invtodo opshare add <名前> <プレイヤー> [silent]` | 共有リストにプレイヤーを加える |
-| `/invtodo opshare kick <名前> <プレイヤー>` | 共有リストからプレイヤーを外す |
-| `/invtodo opshare owner <名前> <プレイヤー>` | オーナーを決める（サーバー管理のリストは普通のリストになる） |
-| `/invtodo opshare disband <名前>` | 共有リストを削除 |
-| `/invtodo opshare list` | サーバーの全共有リスト |
-| `/invtodo opshare members <名前>` | リストのメンバー |
+| `/invtodo opcheck <対象> item <ID> [数] [done]` | 一致するアイテム行を数える（何も変えない。→ [進み具合を調べる](#進み具合を調べる)） |
+| `/invtodo opcheck <対象> text "<文字>" [done]` | 一致するテキスト行を数える |
+| `/invtodo opswitch <プレイヤー> personal\|sharelist <名前>\|oplist <名前>\|oplistfor <接頭辞> [silent]` | プレイヤーのパネルと HUD に表示するリストを切り替える（メンバーであること） |
+| `/invtodo oplist create <名前>` | **サーバーのリスト** を作る（所有者なし。メンバーは抜けたり招待したりできない） |
+| `/invtodo oplist createfor <プレイヤー> <接頭辞>` | プレイヤーごとにサーバーのリストを 1 つ作る。名前は `<接頭辞><プレイヤー>`。接頭辞は必須 |
+| `/invtodo oplist add <名前> <プレイヤー> [silent]` | サーバーのリストや共有リストにプレイヤーを加える（招待不要） |
+| `/invtodo oplist kick <名前> <プレイヤー>` | リストからプレイヤーを外す |
+| `/invtodo oplist rename <名前> <新しい名前>` | リストの名前を変える |
+| `/invtodo oplist disband <名前>` | リストを削除 |
+| `/invtodo oplist list` | サーバーの全共有リストとサーバーのリスト |
+| `/invtodo oplist members <名前>` | リストのメンバー |
 | `/invtodo opconfig` | サーバー設定画面を開く |
 | `/invtodo opconfig <設定> [値]` | 設定を 1 つ表示・変更。→ [サーバー設定](/ja/reference/server-config) |
+
+### リストの種類
+
+リストは 3 種類あります：
+
+| 種類 | 作る人 | 所有者 | パネルのタブ |
+|---|---|---|---|
+| **個人リスト** | 全員が 1 つ持つ | 本人 | 自分 |
+| **共有リスト**（`sharelist`） | プレイヤーがフレンドと共有 | 作ったプレイヤー | 共有 |
+| **サーバーのリスト**（`oplist`） | OP（`oplist create`・`oplist createfor`） | なし（OP が管理） | サーバー |
+
+`oplist` のコマンドはプレイヤーの共有リストにも使えます（追加・外す・名前変更・削除・メンバー表示）。OP が整理するときに使えます。
 
 ### 対象
 
 `<対象>` には次のどれかを書きます：
 
-- プレイヤー名：`Steve`
-- セレクター：`@a`、`@p`、`@a[team=red]`、`@r` など
-- `shared <リスト名>`：共有リスト。例 `shared "Team Base"`
+| 対象 | 行が入る先 |
+|---|---|
+| `Steve`、`@a`、`@p`、`@a[team=red]` など | 各プレイヤーの **個人リスト** |
+| `sharelist <名前>` | プレイヤーが作った共有リスト |
+| `oplist <名前>` | サーバーのリスト |
+| `oplistfor <接頭辞> <プレイヤー>` | `oplist createfor <プレイヤー> <接頭辞>` で作った、各プレイヤー用のサーバーのリスト |
 
-プレイヤーが対象のとき、そのプレイヤーに **`opshare createfor` で作ったリスト** があればそこへ、なければ個人リストへ入ります。プレイヤーはオンラインで mod を入れている必要があります。セレクターでは、残りのプレイヤーには実行され、飛ばしたプレイヤーが報告されます。
+例：`opadd @a text "ようこそ"`、`opadd oplist "メインクエスト" item minecraft:diamond 3`、`opdone oplistfor Quest- @p text "案内人と話す"`。
+
+個人リストが対象のとき、プレイヤーはオンラインで mod を入れている必要があります。セレクターでは、残りのプレイヤーには実行され、飛ばしたプレイヤー（オフライン、mod なし、その接頭辞のリストがない）が報告されます。種類を間違えた（サーバーのリストに `sharelist` を使ったなど）ときは、分かりやすいエラーになります。
 
 ### オプション
 
@@ -108,7 +133,7 @@ OP（権限レベル 2）、サーバーコンソール、**コマンドブロ�
 | `once` | 同じ行がすでにあれば何も追加しない。リピートのコマンドブロックや、同じ場所に何度も入るときに安全 |
 | `silent` | プレイヤーにチャットで知らせない（実行者へのフィードバックは出る） |
 | `in <ディメンション>` | 別のディメンションのコンテナ。例 `in minecraft:the_nether`。省略時は実行者のディメンション |
-| `done`（opclear） | 完了した行だけ |
+| `done`（opclear・opcheck） | 完了した行だけ |
 
 座標はバニラのコマンドと同じく実行者からの相対座標（`~ ~-1 ~`）も使えます。
 
@@ -116,9 +141,18 @@ OP（権限レベル 2）、サーバーコンソール、**コマンドブロ�
 
 `opadd` で追加した行は **管理者の行** になり、鍵のマークが付きます。既定では、プレイヤーは削除・編集・チェックができません。アイテム行はアイテムを持つと、テキスト行は `opdone` を実行すると完了します。完了した管理者の行は削除できます。これらはすべて [サーバー設定](/ja/reference/server-config) で変えられます。
 
+### 進み具合を調べる
+
+`opcheck` は何も変えず、数えるだけです。リストが **1 つ**（プレイヤー名、`@p`、`oplist <名前>` など）なら、結果は一致した行の数です。セレクターで **複数** のプレイヤーが対象なら、結果は一致する行を持つプレイヤーの数なので、人数と比べられます。`数` はアイテム行の目標数と一致するもの、`done` は完了した行だけを数えます。
+
+```
+/invtodo opcheck @p text "隠された図書館を探す" done        -> そのプレイヤーが完了していれば 1
+/invtodo opcheck oplistfor Quest- @a item minecraft:diamond 5 done   -> ダイヤ 5 個を集め終えたプレイヤーの数
+```
+
 ### コマンドブロック
 
-OP コマンドはすべてコマンドブロックで使えます。**成功数** は変わった行の数（0 = 何も起きなかった）なので、コンパレーターは実際に追加・削除・チェックされたときだけ反応します。1.8–1.12.2 では `QueryResult` の統計でも取れます。
+OP コマンドはすべてコマンドブロックで使えます。**成功数** は変わった行の数（0 = 何も起きなかった）なので、コンパレーターは実際に追加・削除・チェックされたときだけ反応します。`opcheck` では上で説明した数になります。1.8–1.12.2 では `QueryResult` の統計でも取れます。
 
 ```
 /invtodo opadd @p text "隠された図書館を探す" once

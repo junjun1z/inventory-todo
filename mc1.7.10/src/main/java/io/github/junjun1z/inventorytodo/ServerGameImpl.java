@@ -102,7 +102,10 @@ public final class ServerGameImpl implements ServerGame {
             }
             for (int i = 0; i < errs.size() - (n == 0 ? 1 : 0); i++) say(sender, "§c" + errs.get(i));
             if (n == 0) throw new CommandException(
-                errs.isEmpty() ? "Inventory ToDo: nothing changed" : errs.get(errs.size() - 1));
+                errs.isEmpty()
+                    ? (args.length > 0 && "opcheck".equalsIgnoreCase(args[0]) ? "Inventory ToDo: no match (0)"
+                        : "Inventory ToDo: nothing changed")
+                    : errs.get(errs.size() - 1));
         }
 
         @Override

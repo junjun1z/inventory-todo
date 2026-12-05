@@ -40,11 +40,11 @@
 - Create a shared list from your list, from selected rows or empty, and **invite** players. Everyone in it can edit.
 - Item counts are **added up over all online members**, so a team goal like "512 Iron Ingots" fills up as everyone collects. Hover a row to see who has how many.
 - A members line shows who is online; the owner can rename, remove members, hand over ownership or disband the list.
-- Switch between your personal list and your shared lists from the panel header or with `/invtodo switch`.
+- Tabs in the panel: **Mine**, **Shared** and **Server** (lists made by OPs). A red **!** shows where new rows arrived. `/invtodo switch` works too.
 
 ![A shared list: the hover shows how many each player has](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share-shared-list.png)
 
-**Commands:** `/invtodo` (alias `/itodo`) — `help`, `share create | invite | accept | decline | leave | kick | disband | owner | list`, `switch <name|personal>`, `block` / `unblock <player>`, `add` / `remove` / `clear`, and the OP commands below. Everything is also available with the mouse. On Forge 1.14–1.17.1 and Fabric 1.14–1.16.1 the commands work but have no tab completion.
+**Commands:** `/invtodo` (alias `/itodo`) — `help`, `sharelist create | invite | accept | decline | leave | kick | disband | owner | list`, `switch personal | sharelist <name> | oplist <name> | <name>`, `block` / `unblock <player>`, `add` / `remove` / `clear` / `show`, and the OP commands below. Everything is also available with the mouse. On Forge 1.14–1.17.1 and Fabric 1.14–1.16.1 the commands work but have no tab completion.
 
 ## For server admins & map makers (new in 1.4)
 
@@ -52,11 +52,12 @@ With the mod on the server, operators, the console and **command blocks** can wr
 
 - `/invtodo opadd <target> item|text|chest ...` — add rows. A chest is read as a quest: items become goals (same items merged), **renamed paper** becomes a text row. `once` skips rows that are already there, `silent` hides the chat notice.
 - `/invtodo opdone` / `opundone` — tick quests, e.g. when a boss dies. `opremove`, `opclear`, `opview` for the rest.
-- `/invtodo opshare createfor @a Quest-` — give every player **their own list that you manage**: they can't leave or delete it, rows you send go there, and their personal list stays theirs.
-- `/invtodo opconfig` — server settings screen (switches and number fields): require the mod, read-only lists, whether players may delete/edit/tick admin rows, auto-remove finished rows, limits. Saved in the world, so a map keeps them.
+- `/invtodo oplist createfor @a Quest-` — give every player **their own server list**: they can't leave or delete it, it has its own **Server** tab, and their personal list stays theirs. Write into it with the target `oplistfor Quest- @p`.
+- `/invtodo opcheck ... done` — count finished rows for a comparator (quest chains); `opswitch` — change the list players see.
+- `/invtodo opconfig` — server settings screen: require the mod, read-only lists, personal lists off, whether players may delete/edit/tick admin rows, auto-remove finished rows, keep the server list on the HUD, rename the tabs, limits. Saved in the world, so a map keeps them.
 - Rows added by OPs show a lock; command blocks report how many rows changed (0 = nothing happened).
 
-Players get commands too, no OP needed: `/invtodo add item|text|chest`, `remove`, `clear [done]`.
+Players get commands too, no OP needed: `/invtodo add item|text|chest`, `remove`, `clear [done]`, `show`. The HUD can show several **pinned lists** at once, each with a header.
 
 Full guide with a quest-map walkthrough: https://junjun-lab.vercel.app/inventory-todo/guide/admins
 

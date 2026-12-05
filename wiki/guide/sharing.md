@@ -83,7 +83,11 @@ Your personal list stays as it was; rows are copied. Add more rows later with **
 
 ### Switch between lists
 
-The list switcher shows **Personal** and every shared list you are in. The panel and the HUD show the selected list. `/invtodo switch <name>` (or `personal`) does the same.
+On a server with the mod, the panel has **tabs** under the header <Badge type="tip" text="1.4.0+" />: **Mine** (your personal list), **Shared** (lists you share with friends) and **Server** (lists made by the server's OPs, only when you are in one). Click a tab to show it. Click the shown Shared or Server tab again (or right-click the title) to pick another list of that kind; the tab remembers the list you used last. A red **!** on a tab means a list there got new rows. The Shared tab is there even before you have a shared list: it shows **+ New shared list...** and your open invites.
+
+![Panel tabs: Mine, Shared, Server](/images/ops-tabs.webp)
+
+The list switcher (title right-click on the Mine tab, or **⇄ → Switch list / shared lists...**) still shows every list. The panel and the HUD show the selected list. `/invtodo switch personal`, `switch sharelist <name>`, `switch oplist <name>` or `switch <name>` do the same.
 
 Shared lists are only shown while you are connected to that server. Changes made while you were offline arrive when you join.
 

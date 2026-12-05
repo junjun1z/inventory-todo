@@ -436,16 +436,16 @@ public class OpsSelfTestMod {
             check("createfor: the player's own list is shown", l != null && l.name.equals("Quest-" + Core.mc().playerName()), l == null ? null : l.name);
             check("server list (no owner)", l != null && l.managed && "Quest-".equals(l.prefix), null);
             cmd("invtodo opadd oplistfor Quest- @a item minecraft:emerald 2");
-            cmd("invtodo opadd @a text \"Personal row\" silent");
+            cmd("invtodo opadd @a text \"Bring torches\" silent");
             return true;
         });
         add("createfor: row", 10, () -> {
             ShareClient.SharedList l = sc().active();
             boolean has = false;
             if (l != null) for (TodoEntry e : l.rows) if (e.item != null && "minecraft:emerald".equals(id(e)) && e.op) has = true;
-            if ((!has || row("Personal row") == null) && stepTicks < 100) return false;
+            if ((!has || row("Bring torches") == null) && stepTicks < 100) return false;
             check("oplistfor target -> the player's list of that prefix", has, rows());
-            check("player target -> always the personal list", row("Personal row") != null, null);
+            check("player target -> always the personal list", row("Bring torches") != null, null);
             Commands.run("sharelist create Base");
             return true;
         });
@@ -529,6 +529,7 @@ public class OpsSelfTestMod {
                 TodoHud.devTitles());
             cmd("invtodo opconfig personalList on");
             cmd("invtodo opconfig hudForceServerList on");
+            cmd("invtodo opclear sharelist Base silent");
             cmd("invtodo opadd sharelist Base item minecraft:log 32 silent");
             cmd("invtodo opadd sharelist Base text \"Build the roof\" silent");
             return true;

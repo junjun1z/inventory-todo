@@ -12,6 +12,22 @@ The HUD shows your unfinished rows in a corner of the screen while you play, so 
 - Turn it on or off with the **`H`** button in the panel header, the **Show HUD while playing** setting, or the key binding **Toggle ToDo HUD** (no key by default; set one in *Options → Controls → Key Binds*).
 - When there is nothing left to show (every row done and **HUD hides done rows** on), the HUD disappears.
 - The HUD shows the same list as the panel, including a [shared list](./sharing#shared-lists) when one is selected.
+- A small header names the list <Badge type="tip" text="1.4.0+" />: `Mine`, `Shared: Base` or `Server: Quest-Steve` (the tab names follow the server's [tab name settings](/reference/server-config#all-settings)), with the number of finished rows.
+
+## Pinned lists <Badge type="tip" text="1.4.0+" />
+
+Instead of the list shown in the panel, the HUD can show **several lists at once**, stacked, each with its own header:
+
+1. Open the panel settings (on 1.7.10: the **⇄** button).
+2. Click **Pinned lists...** and tick the lists you want: your personal list, shared lists, server lists.
+3. Each pinned list has its own **lines** (how many rows) and **hide done** setting; click them in the same menu.
+4. **HUD shows** switches between **Current list** (the default) and **Pinned lists**. Pinning a list switches it to Pinned lists.
+
+Lists you leave, or that the server turns off, drop out of the HUD by themselves.
+
+![The HUD with a server list on top and two pinned lists](/images/hud-pinned.webp)
+
+On quest maps the server can keep the player's server list on top of the HUD (`hudForceServerList`); your pinned lists are then shown below it.
 
 ## Moving the HUD <Badge type="tip" text="1.3.0+" />
 
@@ -29,5 +45,7 @@ To put it back into a corner, pick another **HUD position** in the settings.
 | HUD position | Bottom right | Bottom right, Right, Top right, Top left, Bottom left, Free (dragged) |
 | HUD hides done rows | ON | ON / OFF |
 | HUD rows | 6 | 3, 4, 5, 6, 8, 10, 15. More rows show as "+N more" |
+| HUD shows | Current list | Current list / Pinned lists |
+| Pinned lists... | none | Lists to show, with lines and hide done per list |
 
 See [Settings](/reference/settings) for all options. On 1.7.10 the positions are the four corners and Free, and there is no "hides done rows" option.

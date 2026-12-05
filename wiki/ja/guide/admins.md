@@ -1,5 +1,5 @@
 ---
-description: サーバー管理者・マップ制作者向けの Inventory ToDo。プレイヤーごとにサーバー管理の ToDo リストを渡し、チェストやコマンドブロックから行を入れ、ボスを倒したらクエストを完了にし、設定を固定する。
+description: サーバー管理者・マップ制作者向けの Inventory ToDo。プレイヤーごとにサーバーのリストを渡し、チェストやコマンドブロックから行を入れ、ボスを倒したらクエストを完了にし、設定を固定する。
 ---
 
 # サーバー管理者・マップ制作者向け <Badge type="tip" text="1.4.0+" />
@@ -12,24 +12,38 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 
 リストを見るにはプレイヤーのクライアントにも mod が必要です。[`requireMod`](/ja/reference/server-config#設定の一覧) で必須にできます。全コマンドは [コマンド一覧](/ja/reference/commands#op-コマンド) にあります。
 
+## 3 種類のリスト
+
+| 種類 | 作る人 | パネルのタブ |
+|---|---|---|
+| **個人リスト** | 全員が 1 つ持つ | 自分 |
+| **共有リスト** | プレイヤーがフレンドと共有 | 共有 |
+| **サーバーのリスト** | OP が `/invtodo oplist` で作る | サーバー |
+
+パネルには使われている種類ごとにタブが出ます。「共有」タブは共有リストが有効なら（まだ 1 つもなくても）、「サーバー」タブはサーバーのリストに 1 つ以上入っていると出ます。タブをクリックすると切り替わり、表示中の「共有」「サーバー」タブをもう一度クリックすると、その種類のほかのリストを選べます。タブの赤い **!** は、そこのリストに新しい行が来た印です。タブの名前はマップに合わせて変えられ（`tabNameMine`・`tabNameShared`・`tabNameServer`。例 `クエスト`）、個人リスト（`personalList false`）や共有リスト（`sharedLists false`）をオフにもできます。→ [サーバー設定](/ja/reference/server-config)
+
+![3 つのタブがあるパネル](/images/ja/ops-tabs.webp)
+
+OP はパネルからもサーバーのリストを管理できます。OP がメンバーなら、メンバー行のメニューから、プレイヤーの追加（招待不要）、外す、名前変更、削除ができます。共有リストでも、OP がメンバーなら所有者と同じ操作ができます。「サーバー」タブのリスト選択で OP は **サーバーの全リストを表示** にチェックを入れると、入っていないサーバーのリストも（灰色で）表示され、参加せずに見たり編集したりできます。
+
 ## プレイヤーごとに「その人のリスト」を渡す
 
-個人リストに直接書き込むこともできますが、クエストの置き場所としておすすめなのは、**あなたが管理するその人専用のリスト** です：
+個人リストに直接書き込むこともできますが、クエストの置き場所としておすすめなのは、**その人専用のサーバーのリスト** です：
 
 ```
-/invtodo opshare createfor @a Quest-
+/invtodo oplist createfor @a Quest-
 ```
 
-プレイヤーごとに `Quest-<プレイヤー名>` という共有リストができ、パネルがそのリストに切り替わります。このリストは **サーバー管理** です：
+プレイヤーごとに `Quest-<プレイヤー名>` というサーバーのリストができ、パネルがそのリストに切り替わります。接頭辞（`Quest-`）は必須です。接頭辞でリストを区別するので、1 人に複数のリスト（`Quest-`、`Daily-` など）を渡せます。サーバーのリストは：
 
 - プレイヤーではなくマップのものです。プレイヤーは抜けたり、名前を変えたり、人を招待したり、削除したりできません。
-- プレイヤーを対象に追加した行は自動でこのリストに入るので、プレイヤー自身のメモ（個人リスト）はそのまま残ります。
-- プレイヤーはパネルのヘッダーからいつでも個人リストに戻り、自由に使えます。
+- 対象 `oplistfor <接頭辞> <プレイヤー>` で書き込みます：`/invtodo opadd oplistfor Quest- @p text "図書館を探す"`。プレイヤー名やセレクターだけなら、常に **個人リスト** が対象です。
+- プレイヤー自身のメモ（個人リスト）はそのまま残ります。プレイヤーはいつでもタブを切り替えられます。
 - ワールドに保存されるので、再起動しても、プレイヤーがオフラインの間も残ります。
 
-すでにリストを持っているプレイヤーには `createfor` をもう一度実行しても何も起きないので、スポーンのリピートコマンドブロックに入れておけます。初めて来たプレイヤーは、そこを通ったときにリストを受け取ります。
+同じ接頭辞で `createfor` をもう一度実行しても、すでにリストを持っているプレイヤーには何も起きません（抜けていたプレイヤーは戻されます）。スポーンのリピートコマンドブロックに入れておけます。初めて来たプレイヤーは、そこを通ったときにリストを受け取ります。
 
-![プレイヤー専用のサーバー管理リスト](/images/ja/ops-createfor.webp)
+![プレイヤー専用のサーバーのリスト](/images/ja/ops-createfor.webp)
 
 ## 例：クエストマップを作る
 
@@ -48,6 +62,7 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 - `requireMod`：mod を入れていないプレイヤーにインストールを求めます。
 - `playersCanEdit false`：プレイヤーがリストを変えられなくなります。あなたの行は既定で保護されています（`playersCanDeleteOpRows`・`playersCanEditOpRows`・`opRowsManualDone` はオフ）が、これで個人リストも読み取り専用になります。
 - `deleteDoneOpRows`：完了したクエストはプレイヤーが片付けられます。自動で消したいときは `autoRemoveDoneOpRows true`。
+- 必要なら：プレイヤーにあなたのリストだけを見せるなら `personalList false`、クエストを HUD に常に出すなら `hudForceServerList true`、タブ名を付けるなら `tabNameServer クエスト`。
 
 `/invtodo opconfig` で設定画面を開いて、スイッチと数値欄で変えることもできます（すぐ反映）。
 
@@ -56,7 +71,7 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 スポーンに置く、リピート・常時実行のコマンドブロック：
 
 ```
-/invtodo opshare createfor @a[distance=..10] Quest- silent
+/invtodo oplist createfor @a[distance=..10] Quest- silent
 ```
 
 ### 3. チェストから中身を入れる
@@ -71,7 +86,7 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 感圧板やボタンとインパルスのコマンドブロックで追加します：
 
 ```
-/invtodo opadd @p chest 120 40 -300 once
+/invtodo opadd oplistfor Quest- @p chest 120 40 -300 once
 ```
 
 `once` があるので、感圧板をもう一度踏んでもクエストが二重になりません。チェストが別のディメンションにあるときは、座標の後ろに `in minecraft:the_nether` を付けます。章が終わってチェストのクエストを丸ごと取り消すときは、同じチェストで `opremove` を使うと、`opadd` が追加した分がちょうど消えます。
@@ -81,7 +96,7 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 アイテム行は、プレイヤーがアイテムを持つと自動で完了します。テキスト行はあなたが完了にします：
 
 ```
-/invtodo opdone @a[distance=..64] text "Defeat the Wither"
+/invtodo opdone oplistfor Quest- @a[distance=..64] text "Defeat the Wither"
 ```
 
 ![クエストを完了にするコマンドブロック](/images/ja/ops-cmdblock.webp)
@@ -90,16 +105,45 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 
 ![クエストが完了した](/images/ja/ops-quest-done.webp)
 
-### 5. コマンドブロックのアイデア
+### 5. クエストが終わったら次へ進める
+
+`opcheck` は何も変えずに一致する行を数え、その結果でコンパレーターを動かせます。このコマンドを入れたコマンドブロック、その後ろにコンパレーター、さらにその先に次の章のコマンドブロックを置きます：
+
+```
+/invtodo opcheck oplistfor Quest- @p text "Defeat the Wither" done
+```
+
+いちばん近いプレイヤーがその行を完了していると、コンパレーターが反応します。複数のプレイヤーが当てはまるセレクター（`@a`）では、結果は完了しているプレイヤーの数なので、人数と比べれば（`execute if score` などで）「全員終わった」を調べられます。
+
+クエストの流れの例：
+
+1. 第 1 章：`opadd oplistfor Quest- @p chest ...`（インパルス、開始地点）
+2. 判定：`opcheck oplistfor Quest- @p text "要塞を見つける" done` → コンパレーター
+3. 第 2 章：`opadd oplistfor Quest- @p chest ... once`、片付けに `opclear oplistfor Quest- @p done silent`
+
+### 6. 章ごとに別のリストにする
+
+1 つの長いリストの代わりに、章ごとにサーバーのリストを作り、`opswitch` でプレイヤーのパネルを切り替えることもできます：
+
+```
+/invtodo oplist createfor @p Ch2- silent
+/invtodo opadd oplistfor Ch2- @p chest 120 40 -310 once silent
+/invtodo opswitch @p oplistfor Ch2-
+```
+
+プレイヤーには「表示中: Ch2-Steve」と出ます。`hudForceServerList` がオンなら、HUD も新しい章に切り替わります。`opswitch @p personal` で個人リストに戻ります。
+
+### 7. コマンドブロックのアイデア
 
 | やりたいこと | コマンド |
 |---|---|
-| エリアに入ったらタスクを追加 | `/invtodo opadd @p text "遺跡を探索する" once` |
-| アイテムを集めてもらう | `/invtodo opadd @p item minecraft:ender_eye 12 once` |
-| もうできなくなったタスクを消す | `/invtodo opremove @a text "遺跡を探索する"` |
-| チェックを戻す（繰り返しのクエスト） | `/invtodo opundone @a text "毎日：小麦 64 個"` |
-| 新しい章を始める | `/invtodo opclear @p done silent` のあと `opadd ... chest ...` |
-| チーム全体で 1 つのリスト | `/invtodo opshare create "Red team"` と `/invtodo opshare add "Red team" @a[team=red]`、以後は対象に `shared "Red team"` |
+| エリアに入ったらタスクを追加 | `/invtodo opadd oplistfor Quest- @p text "遺跡を探索する" once` |
+| アイテムを集めてもらう | `/invtodo opadd oplistfor Quest- @p item minecraft:ender_eye 12 once` |
+| もうできなくなったタスクを消す | `/invtodo opremove oplistfor Quest- @a text "遺跡を探索する"` |
+| チェックを戻す（繰り返しのクエスト） | `/invtodo opundone oplistfor Quest- @a text "毎日：小麦 64 個"` |
+| 新しい章を始める | `/invtodo opclear oplistfor Quest- @p done silent` のあと `opadd ... chest ...` |
+| チーム全体で 1 つのリスト | `/invtodo oplist create "Red team"` と `/invtodo oplist add "Red team" @a[team=red]`、以後は対象に `oplist "Red team"` |
+| プレイヤーの個人リストにメモ | `/invtodo opadd Steve text "管理者に話しかけて"` |
 | プレイヤーのリストを見る | `/invtodo opview Steve` |
 
 オプション：
@@ -115,7 +159,7 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 
 ## 補足
 
-- 対象のプレイヤーはオンラインで mod を入れている必要があります。`@a` などのセレクターでは、ほかのプレイヤーには実行され、飛ばしたプレイヤーが報告されます。
+- 個人リストが対象のとき、プレイヤーはオンラインで mod を入れている必要があります。`@a` などのセレクターでは、ほかのプレイヤーには実行され、飛ばしたプレイヤーが報告されます。
 - コマンドには OP レベル 2（またはコマンドブロック）が必要です。サーバーコンソールからも使えます。
 - 実行者が mod を入れていればフィードバックはその人の言語で、コンソールとコマンドブロックには英語で出ます。
 - プレイヤーは OP でなくても、自分のリストをコマンドで編集できます（`/invtodo add`・`remove`・`clear`）。

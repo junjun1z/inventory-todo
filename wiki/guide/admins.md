@@ -1,5 +1,5 @@
 ---
-description: Inventory ToDo for server admins and map makers. Give players their own server-managed to-do list, fill it from chests and command blocks, tick quests on boss kills, and lock the settings.
+description: Inventory ToDo for server admins and map makers. Give players their own server list, fill it from chests and command blocks, tick quests on boss kills, and lock the settings.
 ---
 
 # For server admins & map makers <Badge type="tip" text="1.4.0+" />
@@ -12,24 +12,38 @@ With Inventory ToDo on the server, operators and command blocks can write into p
 
 Players need the mod on their client to see the list. You can make it required with [`requireMod`](/reference/server-config#all-settings). All commands are listed in the [command reference](/reference/commands#op-commands).
 
+## Three kinds of lists
+
+| Kind | Made by | Panel tab |
+|---|---|---|
+| **Personal list** | everyone has one | Mine |
+| **Shared list** | players, to share with friends | Shared |
+| **Server list** | OPs, with `/invtodo oplist` | Server |
+
+The panel shows a tab for each kind that is in use. The Shared tab appears when shared lists are on (also before the player has one), the Server tab when the player is in at least one server list. Click a tab to show it; click the shown Shared or Server tab again to pick another list of that kind. A red **!** on a tab means a list there got new rows. You can rename the tabs for your map (`tabNameMine`, `tabNameShared`, `tabNameServer`, e.g. `Quests`), turn the personal list off (`personalList false`) or shared lists off (`sharedLists false`); see [Server settings](/reference/server-config).
+
+![The panel with its three tabs](/images/ops-tabs.webp)
+
+OPs can manage server lists from the panel, too: when an OP is a member, the members line offers add player (no invite needed), remove, rename and disband. On shared lists an OP member can do everything the owner can. In the Server tab's list picker an OP can tick **Show all server lists** to see and edit every server list without joining it (lists they are not in are grey).
+
 ## Give every player their own list
 
-You can write into a player's personal list directly, but a better home for your quests is a **list of their own that you manage**:
+You can write into a player's personal list directly, but a better home for your quests is a **server list of their own**:
 
 ```
-/invtodo opshare createfor @a Quest-
+/invtodo oplist createfor @a Quest-
 ```
 
-This creates one shared list per player, named `Quest-<player>`, and switches the player's panel to it. Such a list is **server-managed**:
+This creates one server list per player, named `Quest-<player>`, and switches the player's panel to it. The prefix (`Quest-`) is required: it tells the lists apart, so you can give every player several lists (`Quest-`, `Daily-` …). A server list:
 
-- It belongs to the map, not to the player. The player can't leave it, rename it, invite others or delete it.
-- Rows you add with a player as the target go to this list automatically, so the player's personal notes stay untouched.
-- The player can still switch back to their personal list at any time in the panel header, and use it as they like.
-- It is saved in the world (`<world>/data/inventorytodo/`) and is still there after a restart, even while the player is offline.
+- belongs to the map, not to the player. The player can't leave it, rename it, invite others or delete it.
+- is reached with the target `oplistfor <prefix> <players>`: `/invtodo opadd oplistfor Quest- @p text "Find the library"`. A player name or selector alone always means the **personal list**.
+- leaves the player's personal notes untouched. The player can switch tabs at any time.
+- is saved in the world (`<world>/data/inventorytodo/`) and is still there after a restart, even while the player is offline.
 
-Running `createfor` again does nothing for players who already have their list, so it is safe in a repeating command block at spawn. Players who join for the first time get theirs when they pass it.
+Running `createfor` again with the same prefix does nothing for players who already have their list (a player who left it is added back), so it is safe in a repeating command block at spawn. Players who join for the first time get theirs when they pass it.
 
-![The player's own server-managed list](/images/ops-createfor.webp)
+![The player's own server list](/images/ops-createfor.webp)
 
 ## Walkthrough: a quest map
 
@@ -48,6 +62,7 @@ Run these once (they are saved in the world, so they come with the map when you 
 - `requireMod`: players without the mod are told to install it.
 - `playersCanEdit false`: players can't change the lists. Your rows are already protected by default (`playersCanDeleteOpRows`, `playersCanEditOpRows` and `opRowsManualDone` are off), this also keeps the personal list read-only.
 - `deleteDoneOpRows`: finished quests can be cleaned up by the player. Use `autoRemoveDoneOpRows true` if they should disappear by themselves.
+- Optional: `personalList false` if players should only see your lists, `hudForceServerList true` to keep the quest list on the HUD, `tabNameServer Quests` to name the tab.
 
 Or open the settings screen with `/invtodo opconfig`: switches and number fields, changes apply at once.
 
@@ -56,7 +71,7 @@ Or open the settings screen with `/invtodo opconfig`: switches and number fields
 Repeating, always-active command block at spawn:
 
 ```
-/invtodo opshare createfor @a[distance=..10] Quest- silent
+/invtodo oplist createfor @a[distance=..10] Quest- silent
 ```
 
 ### 3. Fill it from a chest
@@ -71,7 +86,7 @@ Put the quest into a chest somewhere players can't reach (for example under the 
 Then add it with a pressure plate or a button and an impulse command block:
 
 ```
-/invtodo opadd @p chest 120 40 -300 once
+/invtodo opadd oplistfor Quest- @p chest 120 40 -300 once
 ```
 
 `once` makes sure stepping on the plate again doesn't add the quest twice. Use `in minecraft:the_nether` after the coordinates if the chest is in another dimension. To take a whole chest's quest away again (for example when a chapter ends), use `opremove` with the same chest; it removes exactly what `opadd` added.
@@ -81,7 +96,7 @@ Then add it with a pressure plate or a button and an impulse command block:
 Item rows tick themselves when the player holds the items. Text rows are ticked by you:
 
 ```
-/invtodo opdone @a[distance=..64] text "Defeat the Wither"
+/invtodo opdone oplistfor Quest- @a[distance=..64] text "Defeat the Wither"
 ```
 
 ![A command block that ticks the quest](/images/ops-cmdblock.webp)
@@ -90,16 +105,45 @@ Run it from wherever your map detects the kill: a command block that tests for t
 
 ![The quest is done](/images/ops-quest-done.webp)
 
-### 5. More command-block ideas
+### 5. Unlock the next step when the quest is done
+
+`opcheck` counts matching rows without changing anything, and its result drives a comparator. Put an impulse or repeating command block with this command, a comparator behind it, and the next chapter's command block behind that:
+
+```
+/invtodo opcheck oplistfor Quest- @p text "Defeat the Wither" done
+```
+
+The comparator lights up when the nearest player has finished the row. With a selector that finds several players (`@a`), the result is the number of players who have it, so you can check "everyone is done" by comparing it with the player count (for example with `execute if score`).
+
+A quest chain then looks like this:
+
+1. Chapter 1: `opadd oplistfor Quest- @p chest ...` (impulse, at the start)
+2. Checker: `opcheck oplistfor Quest- @p text "Find the stronghold" done` → comparator
+3. Chapter 2: `opadd oplistfor Quest- @p chest ... once`, and `opclear oplistfor Quest- @p done silent` to clean up.
+
+### 6. Chapters as separate lists
+
+Instead of one long list you can give each chapter its own server list and move the player's panel with `opswitch`:
+
+```
+/invtodo oplist createfor @p Ch2- silent
+/invtodo opadd oplistfor Ch2- @p chest 120 40 -310 once silent
+/invtodo opswitch @p oplistfor Ch2-
+```
+
+The player sees "Now showing: Ch2-Steve". With `hudForceServerList` on, the HUD follows to the new chapter too. `opswitch @p personal` switches back to the personal list.
+
+### 7. More command-block ideas
 
 | Goal | Command |
 |---|---|
-| Add a task when entering an area | `/invtodo opadd @p text "Explore the ruins" once` |
-| Ask for items | `/invtodo opadd @p item minecraft:ender_eye 12 once` |
-| Remove a task that is no longer possible | `/invtodo opremove @a text "Explore the ruins"` |
-| Undo a tick (repeatable quests) | `/invtodo opundone @a text "Daily: 64 wheat"` |
-| Start a new chapter | `/invtodo opclear @p done silent`, then `opadd ... chest ...` |
-| One list for a whole team | `/invtodo opshare create "Red team"` + `/invtodo opshare add "Red team" @a[team=red]`, then target `shared "Red team"` |
+| Add a task when entering an area | `/invtodo opadd oplistfor Quest- @p text "Explore the ruins" once` |
+| Ask for items | `/invtodo opadd oplistfor Quest- @p item minecraft:ender_eye 12 once` |
+| Remove a task that is no longer possible | `/invtodo opremove oplistfor Quest- @a text "Explore the ruins"` |
+| Undo a tick (repeatable quests) | `/invtodo opundone oplistfor Quest- @a text "Daily: 64 wheat"` |
+| Start a new chapter | `/invtodo opclear oplistfor Quest- @p done silent`, then `opadd ... chest ...` |
+| One list for a whole team | `/invtodo oplist create "Red team"` + `/invtodo oplist add "Red team" @a[team=red]`, then target `oplist "Red team"` |
+| A note in a player's personal list | `/invtodo opadd Steve text "Talk to an admin"` |
 | Check what a player has | `/invtodo opview Steve` |
 
 Options:
@@ -115,7 +159,7 @@ Rows you add are marked with a lock. With the default settings players can't del
 
 ## Notes
 
-- Targets must be online and have the mod. With a selector such as `@a` the command still works for everyone else and reports who was skipped.
+- Personal-list targets must be online and have the mod. With a selector such as `@a` the command still works for everyone else and reports who was skipped.
 - The commands need operator level 2 (or a command block). The server console works too.
 - Feedback goes to the sender in their language when they have the mod; the console and command blocks get English.
 - Players can also edit their own list with commands (`/invtodo add`, `remove`, `clear`) without being OP.

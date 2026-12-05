@@ -11,7 +11,7 @@ The mod is optional on servers. When it is installed, it adds [shared lists](/gu
 **In game (OP):** run `/invtodo opconfig`, or click "Server settings (OP)..." at the bottom of the panel settings. The server settings screen opens:
 
 - Click a box to switch a setting on or off.
-- Click a number, type a new one and press Enter.
+- Click a number or a name field, type and press Enter. An empty tab name means the translated default.
 - Hover a name to see what it does and its default. The ↺ button sets the default again.
 
 Changes apply to all players at once and are saved in the world, no restart needed. Press Done or Esc to close. Players who are not OP cannot change anything (the server checks it).
@@ -24,6 +24,8 @@ Changes apply to all players at once and are saved in the world, no restart need
 /invtodo opconfig                          shows all settings (the screen for players with the mod)
 /invtodo opconfig playersCanEdit           shows one setting
 /invtodo opconfig playersCanEdit false     changes it
+/invtodo opconfig tabNameServer "Quests"   text settings: quotes for spaces, "" = translated default
+/invtodo opconfig playersCanEdit default   any setting back to its default
 ```
 
 **In files:**
@@ -47,10 +49,17 @@ Only the settings you change in game are written to the world file; everything e
 | `deleteDoneOpRows` | `true` | Finished admin rows can always be deleted (even when the settings above say no) |
 | `autoRemoveDoneOpRows` | `false` | Finished admin rows disappear by themselves |
 | `allowSendRows` | `true` | Players may send rows to each other in chat |
-| `sharedLists` | `true` | Shared lists can be used on this server (OP commands still work) |
+| `personalList` | `true` | `false`: players have no personal list. The Mine tab is hidden, player commands and import refuse the personal list, OP commands with a player target fail, the HUD skips it. The rows are kept and come back when it is on again. For maps that only use server lists |
+| `sharedLists` | `true` | Players can make shared lists (the Shared tab). Server lists made by OPs always work |
 | `maxListsPerPlayer` | `10` | How many shared lists one player can be in (1–1000). OP commands ignore it |
 | `maxRowsPerList` | `200` | How many rows a shared list can have (1–10000). OP commands ignore it |
 | `maxChestRows` | `30` | Most rows one container may give after merging (1–1000). If a container has more, nothing is added |
+| `hudForceServerList` | `false` | Each player's server list (the one last chosen in their Server tab, changeable with `opswitch`) is always shown at the top of the HUD, whatever the player chose. For quest maps |
+| `tabNameMine` | empty | Name of the Mine tab. Empty = the translated name; text (max 12 characters) is shown to everyone as it is |
+| `tabNameShared` | empty | Name of the Shared tab, the same way |
+| `tabNameServer` | empty | Name of the Server tab, e.g. `Quests` (also used in the HUD header) |
+
+If no tab is left (personal and shared lists off and the player is in no server list), the panel says "No lists on this server".
 
 `server.json` from 1.3 used `"enabled"` for shared lists; it is still read and means the same as `sharedLists`.
 

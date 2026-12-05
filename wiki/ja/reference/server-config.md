@@ -11,7 +11,7 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 **ゲーム内（OP）：** `/invtodo opconfig` を実行するか、パネルの設定の一番下にある「サーバー設定（OP）…」をクリックすると、サーバー設定画面が開きます。
 
 - 四角をクリックすると ON / OFF が切り替わります。
-- 数値はクリックして入力し、Enter で決定します。
+- 数値や名前の欄はクリックして入力し、Enter で決定します。タブ名を空にすると各言語の既定の名前になります。
 - 名前にマウスを乗せると説明と初期値が出ます。↺ ボタンで初期値に戻ります。
 
 変更は全員にすぐ反映され、ワールドに保存されます。再起動は要りません。「完了」か Esc で閉じます。OP でないプレイヤーは変更できません（サーバーが確認します）。
@@ -24,6 +24,8 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 /invtodo opconfig                          全設定を表示（mod を入れたプレイヤーには設定画面）
 /invtodo opconfig playersCanEdit           設定を 1 つ表示
 /invtodo opconfig playersCanEdit false     変更
+/invtodo opconfig tabNameServer "クエスト"  文字の設定：スペースを含むときは引用符、"" で既定の名前
+/invtodo opconfig playersCanEdit default   どの設定も既定値に戻す
 ```
 
 **ファイルで：**
@@ -47,10 +49,17 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 | `deleteDoneOpRows` | `true` | 完了した管理者の行はいつでも削除できる（上の設定で禁止していても） |
 | `autoRemoveDoneOpRows` | `false` | 完了した管理者の行が自動で消える |
 | `allowSendRows` | `true` | プレイヤー同士でチャットを使って行を送れる |
-| `sharedLists` | `true` | このサーバーで共有リストを使える（OP コマンドはオフでも動く） |
+| `personalList` | `true` | `false`：個人リストを使えない。「自分」タブが消え、個人リストへのプレイヤーのコマンドとインポートは拒否、プレイヤーを対象にした OP コマンドはエラー、HUD にも出ない。行は消えず、オンに戻すと元どおり。サーバーのリストだけを使うマップ向け |
+| `sharedLists` | `true` | プレイヤーが共有リストを作れる（「共有」タブ）。OP が作るサーバーのリストは常に使える |
 | `maxListsPerPlayer` | `10` | 1 人が入れる共有リストの数（1–1000）。OP コマンドは無視 |
 | `maxRowsPerList` | `200` | 1 つの共有リストの最大行数（1–10000）。OP コマンドは無視 |
 | `maxChestRows` | `30` | 1 つのコンテナから読める最大行数（まとめた後、1–1000）。超えると何も追加されない |
+| `hudForceServerList` | `false` | 各プレイヤーのサーバーのリスト（「サーバー」タブで最後に選んだもの。`opswitch` でも変わる）を、本人の設定に関係なく HUD の一番上に常に表示。クエストマップ向け |
+| `tabNameMine` | 空 | 「自分」タブの名前。空 = 各言語の既定の名前。文字（最大 12 文字）を入れると全員にそのまま表示 |
+| `tabNameShared` | 空 | 「共有」タブの名前（同上） |
+| `tabNameServer` | 空 | 「サーバー」タブの名前。例 `クエスト`（HUD の見出しにも使われる） |
+
+使えるタブが 1 つもない（個人リストと共有リストがオフで、サーバーのリストにも入っていない）ときは、パネルに「このサーバーで使えるリストはありません」と出ます。
 
 1.3 の `server.json` の `"enabled"`（共有リスト）もそのまま読まれ、`sharedLists` と同じ意味になります。
 
