@@ -2408,8 +2408,9 @@ public final class TodoPanel {
         g.fill(px, py, px + pw, py + ph, C_BG);
         g.fill(px, py, px + pw, py + HEADER_H, C_HEADER);
 
-        String title = settingsOpen ? tr(serverPage ? "inventorytodo.op.settings.title" : "inventorytodo.tip.settings") : titleFit(pw - 64);
-        g.text(g.trim(title, pw - 64), px + 3, py + 2, C_TEXT, true);
+        // titleFit already fits; trim() counts color codes as glyphs and would cut the count
+        String title = settingsOpen ? g.trim(tr(serverPage ? "inventorytodo.op.settings.title" : "inventorytodo.tip.settings"), pw - 64) : titleFit(pw - 64);
+        g.text(title, px + 3, py + 2, C_TEXT, true);
         drawButton(g, btnHelpX(), py + 1, 10, 10, "?", mx, my);
         drawButton(g, btnHudX(), py + 1, 10, 10, tr("inventorytodo.btn.hud.short"), mx, my);
         if (cfg().hudEnabled) g.fill(btnHudX() + 1, py + 10, btnHudX() + 9, py + 11, 0xFF55FF55);

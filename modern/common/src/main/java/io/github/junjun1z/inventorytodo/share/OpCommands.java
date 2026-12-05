@@ -500,7 +500,8 @@ public final class OpCommands {
 
     private static int setDone(Ctx c, ShareServer.Target t, Match m, boolean done, Opts o) {
         List<ShareServer.Row> hit = new ArrayList<>();
-        for (ShareServer.Row r : t.rows()) if (m.matches(c, r)) hit.add(r);
+        // only rows that change: a repeating command block must not tick the same row every time
+        for (ShareServer.Row r : t.rows()) if (m.matches(c, r) && t.done(r) != done) hit.add(r);
         if (!hit.isEmpty()) t.setDone(hit, done);
         report(c, t, o.silent, hit.size(), done ? "done" : "undone");
         return hit.size();

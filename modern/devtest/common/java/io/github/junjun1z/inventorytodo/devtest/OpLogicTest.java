@@ -505,6 +505,7 @@ final class OpLogicTest {
         OpCommands.run(s, "console", "opadd oplist Check text \"Talk to Bob\" silent");
         OpCommands.run(s, "console", "opadd oplist Check text \"Talk to Bob\" silent");
         OpCommands.run(s, "console", "opdone oplist Check text \"Talk to Bob\" silent");
+        check("opdone again changes nothing (0)", OpCommands.run(s, "console", "opdone oplist Check text \"Talk to Bob\" silent") == 0, null);
         check("opcheck item", OpCommands.run(s, "console", "opcheck oplist Check item minecraft:diamond") == 1, null);
         check("opcheck item with count", OpCommands.run(s, "console", "opcheck oplist Check item minecraft:diamond 5") == 1 && OpCommands.run(s,
             "console", "opcheck oplist Check item minecraft:diamond 6") == 0, null);

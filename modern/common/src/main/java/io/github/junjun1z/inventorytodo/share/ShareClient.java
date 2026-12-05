@@ -608,7 +608,8 @@ public final class ShareClient {
         }
         java.util.Set<String> before = new java.util.HashSet<>(l.serverOrder);
         applyRows(l, Proto.arr(o, "rows"));
-        if (!l.id.equals(Core.store()
+        // a list seen for the first time (join, invite) is not "new rows"
+        if (!fresh && !l.id.equals(Core.store()
             .sharedId()) && !viewer(l)) {
             for (String rid : l.serverOrder) if (!before.contains(rid)) l.unseen = true;
         }
