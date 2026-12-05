@@ -25,6 +25,7 @@ public final class Core {
     public static void clientTick() {
         if (devTick != null) devTick.run();
         if (mc != null) {
+            if (!ServerSettingsScreen.tick()) TodoPanel.INSTANCE.openServerPage();
             try {
                 io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE.tick();
             } catch (Throwable t) {

@@ -8,19 +8,23 @@ The mod is optional on servers. When it is installed, it adds [shared lists](/gu
 
 ## Changing settings
 
-**In game (OP):** run `/invtodo opconfig`, or click "Server settings (OP)..." at the bottom of the panel settings. The panel shows the server settings page: click a value to change it. Changes apply to all players at once, no restart needed.
+**In game (OP):** run `/invtodo opconfig`, or click "Server settings (OP)..." at the bottom of the panel settings. The server settings screen opens:
 
-![The server settings page in the panel](/images/ops-settings.webp)
+- Click a box to switch a setting on or off.
+- Click a number, type a new one and press Enter.
+- Hover a name to see what it does and its default. The ↺ button sets the default again.
+
+Changes apply to all players at once and are saved in the world, no restart needed. Press Done or Esc to close. Players who are not OP cannot change anything (the server checks it).
+
+![The server settings screen](/images/ops-settings.webp)
 
 **With a command** (OPs, console, command blocks):
 
 ```
-/invtodo opconfig                          shows all settings (page for players with the mod)
+/invtodo opconfig                          shows all settings (the screen for players with the mod)
 /invtodo opconfig playersCanEdit           shows one setting
 /invtodo opconfig playersCanEdit false     changes it
 ```
-
-On 1.7.10 `/invtodo opconfig` lists the settings in chat with buttons instead of a page.
 
 **In files:**
 

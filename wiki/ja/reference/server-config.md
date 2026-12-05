@@ -8,9 +8,15 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 
 ## 設定の変え方
 
-**ゲーム内（OP）：** `/invtodo opconfig` を実行するか、パネルの設定の一番下にある「サーバー設定（OP）…」をクリックします。パネルにサーバー設定画面が出るので、値をクリックして変えます。変更は全員にすぐ反映され、再起動は要りません。
+**ゲーム内（OP）：** `/invtodo opconfig` を実行するか、パネルの設定の一番下にある「サーバー設定（OP）…」をクリックすると、サーバー設定画面が開きます。
 
-![パネルのサーバー設定画面](/images/ja/ops-settings.webp)
+- 四角をクリックすると ON / OFF が切り替わります。
+- 数値はクリックして入力し、Enter で決定します。
+- 名前にマウスを乗せると説明と初期値が出ます。↺ ボタンで初期値に戻ります。
+
+変更は全員にすぐ反映され、ワールドに保存されます。再起動は要りません。「完了」か Esc で閉じます。OP でないプレイヤーは変更できません（サーバーが確認します）。
+
+![サーバー設定画面](/images/ja/ops-settings.webp)
 
 **コマンドで**（OP、コンソール、コマンドブロック）：
 
@@ -19,8 +25,6 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 /invtodo opconfig playersCanEdit           設定を 1 つ表示
 /invtodo opconfig playersCanEdit false     変更
 ```
-
-1.7.10 では `/invtodo opconfig` で、画面の代わりにチャットにボタン付きで一覧が出ます。
 
 **ファイルで：**
 

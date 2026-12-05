@@ -269,4 +269,20 @@ public final class Mc {
         mc().displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc().thePlayer));
         return true;
     }
+
+    public boolean isCtrlDown() {
+        return GuiScreen.isCtrlKeyDown();
+    }
+
+    /** Only needed on Minecraft 26.x */
+    public void setTextInputActive(Object owner, boolean active) {}
+
+    /** Shows the server settings screen; parent = screen to go back to (null = none) */
+    public boolean openSettingsScreen(ServerSettingsScreen screen, Object parent) {
+        mc().displayGuiScreen(
+            new io.github.junjun1z.inventorytodo.SettingsScreenHost(
+                screen,
+                parent instanceof GuiScreen ? (GuiScreen) parent : null));
+        return true;
+    }
 }

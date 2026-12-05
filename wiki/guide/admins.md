@@ -49,7 +49,7 @@ Run these once (they are saved in the world, so they come with the map when you 
 - `playersCanEdit false`: players can't change the lists. Your rows are already protected by default (`playersCanDeleteOpRows`, `playersCanEditOpRows` and `opRowsManualDone` are off), this also keeps the personal list read-only.
 - `deleteDoneOpRows`: finished quests can be cleaned up by the player. Use `autoRemoveDoneOpRows true` if they should disappear by themselves.
 
-Or open the settings page with `/invtodo opconfig` and click through them.
+Or open the settings screen with `/invtodo opconfig`: switches and number fields, changes apply at once.
 
 ### 2. Give each player a list at spawn
 

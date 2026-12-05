@@ -643,11 +643,13 @@ public final class TodoPanel {
         return ok;
     }
 
-    /**
-     * opconfig from chat: 1.7.10 has no settings page in the panel, so the server settings are listed in chat with
-     * buttons that change them
-     */
+    /** opconfig from chat: opens the server settings screen */
     public void openServerSettings() {
+        io.github.junjun1z.inventorytodo.core.ServerSettingsScreen.openLater(mc().currentScreen);
+    }
+
+    /** Fallback without the settings screen: the server settings in chat with buttons that change them */
+    public void openServerSettingsChat() {
         ShareServer.Config c = share().serverConfig();
         mc().thePlayer
             .addChatMessage(new net.minecraft.util.ChatComponentText("\u00a7e" + tr("inventorytodo.op.config.title")));

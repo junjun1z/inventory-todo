@@ -53,7 +53,7 @@ With the mod on the server, operators, the console and **command blocks** can wr
 - `/invtodo opadd <target> item|text|chest ...` — add rows. A chest is read as a quest: items become goals (same items merged), **renamed paper** becomes a text row. `once` skips rows that are already there, `silent` hides the chat notice.
 - `/invtodo opdone` / `opundone` — tick quests, e.g. when a boss dies. `opremove`, `opclear`, `opview` for the rest.
 - `/invtodo opshare createfor @a Quest-` — give every player **their own list that you manage**: they can't leave or delete it, rows you send go there, and their personal list stays theirs.
-- `/invtodo opconfig` — server settings page in the panel: require the mod, read-only lists, whether players may delete/edit/tick admin rows, auto-remove finished rows, limits. Saved in the world, so a map keeps them.
+- `/invtodo opconfig` — server settings screen (switches and number fields): require the mod, read-only lists, whether players may delete/edit/tick admin rows, auto-remove finished rows, limits. Saved in the world, so a map keeps them.
 - Rows added by OPs show a lock; command blocks report how many rows changed (0 = nothing happened).
 
 Players get commands too, no OP needed: `/invtodo add item|text|chest`, `remove`, `clear [done]`.

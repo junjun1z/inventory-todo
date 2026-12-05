@@ -41,7 +41,7 @@ A to-do list right next to your inventory — notes and item goals that count up
 
 - **OP / command-block commands** (the server needs the mod): `/invtodo opadd <target> item|text|chest ...` adds rows (a chest's items become goals, renamed paper becomes a text row; `once`, `silent`), `opremove`, `opclear`, `opdone` / `opundone` (tick quests), `opview`, `opshare ...` (`createfor @a Quest-` = one server-managed list per player). Command blocks get the number of changed rows as their success count.
 - **Admin rows** show a lock; by default players can't delete, edit or tick them until they are finished.
-- **Server settings in game**: `/invtodo opconfig` opens a settings page (require the mod, read-only lists, admin-row rules, limits). Saved in the world, so maps keep them.
+- **Server settings in game**: `/invtodo opconfig` opens a settings screen (require the mod, read-only lists, admin-row rules, limits). Saved in the world, so maps keep them.
 - **Player commands** (no OP): `/invtodo add item|text|chest`, `remove`, `clear [done]`.
 - Guide with a quest-map walkthrough: [For server admins & map makers](https://junjun-lab.vercel.app/inventory-todo/guide/admins).
 

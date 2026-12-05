@@ -484,4 +484,10 @@ public class McImpl implements Mc {
         mc().displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc().player));
         return true;
     }
+
+    @Override
+    public boolean openSettingsScreen(io.github.junjun1z.inventorytodo.core.ServerSettingsScreen screen, Object parent) {
+        mc().displayGuiScreen(new SettingsScreenHost(screen, parent instanceof net.minecraft.client.gui.GuiScreen ? (net.minecraft.client.gui.GuiScreen) parent : null));
+        return true;
+    }
 }

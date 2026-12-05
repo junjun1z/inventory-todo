@@ -88,7 +88,7 @@ For operators (permission level 2), the server console and **command blocks**. T
 | `/invtodo opshare disband <name>` | Deletes a shared list |
 | `/invtodo opshare list` | All shared lists on the server |
 | `/invtodo opshare members <name>` | Members of a list |
-| `/invtodo opconfig` | Opens the server settings page in the panel (1.7.10: settings in chat with buttons) |
+| `/invtodo opconfig` | Opens the server settings screen |
 | `/invtodo opconfig <setting> [value]` | Shows or changes one setting, see [Server settings](/reference/server-config) |
 
 ### Targets

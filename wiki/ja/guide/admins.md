@@ -49,7 +49,7 @@ description: サーバー管理者・マップ制作者向けの Inventory ToDo�
 - `playersCanEdit false`：プレイヤーがリストを変えられなくなります。あなたの行は既定で保護されています（`playersCanDeleteOpRows`・`playersCanEditOpRows`・`opRowsManualDone` はオフ）が、これで個人リストも読み取り専用になります。
 - `deleteDoneOpRows`：完了したクエストはプレイヤーが片付けられます。自動で消したいときは `autoRemoveDoneOpRows true`。
 
-`/invtodo opconfig` で設定画面を開いて、クリックで変えることもできます。
+`/invtodo opconfig` で設定画面を開いて、スイッチと数値欄で変えることもできます（すぐ反映）。
 
 ### 2. スポーンで全員にリストを渡す
 

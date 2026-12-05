@@ -468,6 +468,15 @@ final class OpLogicTest {
         check("forwarded command from an OP runs (translated feedback)", h.gotMsg(op, "inventorytodo.op.ok.added") && texts(Proto.arr(s.state(s.idByName(
             "Quest-Steve")), "rows")).contains("hi"),
             null);
+        h.inbox.clear();
+        boolean before = s.config().playersCanEdit;
+        s.onMessage(alex, m("cmd", "line", "opconfig playersCanEdit " + !before));
+        check("opconfig from a non-OP (settings screen) is refused", h.gotMsg(alex, "inventorytodo.op.no_permission") && s.config().playersCanEdit == before, null);
+        s.onMessage(alex, m("cmd", "line", "opconfig"));
+        check("opconfig page is not opened for a non-OP", h.last(alex, "opencfg") == null, null);
+        s.onMessage(op, m("cmd", "line", "opconfig maxChestRows 45"));
+        check("opconfig from an OP (settings screen) changes and sends the value", s.config().maxChestRows == 45 && h.last(op, "cfg") != null, null);
+        s.onMessage(op, m("cmd", "line", "opconfig maxChestRows 30"));
         s.onMessage(op, m("cmd", "line", "opconfig"));
         check("opconfig without arguments opens the page on the OP's client", h.last(op, "opencfg") != null, null);
         check("player commands are refused on the server", OpCommands.run(s, "console", "add text x") == 0, null);

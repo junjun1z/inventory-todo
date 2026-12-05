@@ -10,6 +10,7 @@ import java.util.List;
 import io.github.junjun1z.inventorytodo.core.Core;
 import io.github.junjun1z.inventorytodo.core.Log;
 import io.github.junjun1z.inventorytodo.core.Mc;
+import io.github.junjun1z.inventorytodo.core.ServerSettingsScreen;
 import io.github.junjun1z.inventorytodo.core.Settings;
 import io.github.junjun1z.inventorytodo.core.TodoEntry;
 import io.github.junjun1z.inventorytodo.core.TodoPanel;
@@ -45,6 +46,7 @@ public final class OpsSelfTest {
     private int spam;
 
     private final boolean shots;
+    private boolean madeOp, nonOpBefore;
 
     OpsSelfTest(DevPlatform dev, boolean mp, boolean shots) {
         this.dev = dev;
@@ -427,32 +429,107 @@ public final class OpsSelfTest {
             return true;
         });
 
-        // ---- server settings page
-        add("opconfig page", 20, () -> {
+        // ---- non-OP: changes refused, then made OP for the screen test
+        add("non-OP: try", 40, () -> {
+            if (sc().isOp() || mp) {
+                info("client is OP: non-OP check skipped");
+                return true;
+            }
+            madeOp = true;
+            sc().sendCommand("opconfig playersCanEdit " + !sc().serverConfig().playersCanEdit);
+            nonOpBefore = sc().serverConfig().playersCanEdit;
+            Commands.run("opconfig");
+            return true;
+        });
+        add("non-OP: refused", 40, () -> {
+            if (!madeOp) return true;
+            check("non-OP: opconfig from the client is refused", sc().serverConfig().playersCanEdit == nonOpBefore, null);
+            check("non-OP: no settings screen", ServerSettingsScreen.current == null, null);
+            srv("op " + mc().playerName());
+            srv("invtodo opconfig maxChestRows 30");
+            return true;
+        });
+        add("non-OP: now OP", 10, () -> {
+            if (!madeOp) return true;
+            if (!sc().isOp() && stepTicks < 100) return false;
+            info("made OP for the settings screen test: " + sc().isOp());
+            return true;
+        });
+        // ---- server settings screen
+        add("opconfig screen", 20, () -> {
             if (!sc().isOp()) {
-                info("client is not OP: settings page skipped");
+                info("client is not OP: settings screen skipped");
                 return true;
             }
             Commands.run("opconfig");
             return true;
         });
-        add("opconfig page: shown", 20, () -> {
+        add("opconfig screen: shown", 10, () -> {
             if (!sc().isOp()) return true;
-            if (!mc().isContainerScreen(screen) && stepTicks < 100) return false;
-            check("opconfig opens the server settings page", Boolean.TRUE.equals(pf("serverPage")) && Boolean.TRUE.equals(pf("settingsOpen")), null);
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            if ((ss == null || ss.frames() < 3) && stepTicks < 100) return false;
+            check("opconfig opens the server settings screen", ss != null && ss.area("val:playersCanDeleteOpRows") != null && ss.area("val:maxChestRows") != null, ss == null ? null : ss.areaIds());
+            if (ss == null) return true;
             dev.screenshot("ops_settings");
-            Method m = TodoPanel.class.getDeclaredMethod("clickServerSetting", int.class, int.class);
-            m.setAccessible(true);
-            m.invoke(TodoPanel.INSTANCE, 2, 0); // playersCanDeleteOpRows
+            check("toggle pressed", ss.press("val:playersCanDeleteOpRows"), null);
             return true;
         });
-        add("opconfig page: changed", 10, () -> {
-            if (!sc().isOp()) return true;
+        add("opconfig screen: toggled", 10, () -> {
+            if (!sc().isOp() || ServerSettingsScreen.current == null) return true;
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
             ShareServer.Config c = sc().serverConfig();
             if (!c.playersCanDeleteOpRows && stepTicks < 100) return false;
-            check("settings page click changes the server setting", c.playersCanDeleteOpRows, null);
-            srv("invtodo opconfig playersCanDeleteOpRows false");
+            check("settings screen checkbox changes the server setting", c.playersCanDeleteOpRows && "true".equals(ss.value("playersCanDeleteOpRows")), null);
+            // number: focus the field, type, Enter
+            ss.focusField("maxChestRows");
+            io.github.junjun1z.inventorytodo.core.TextField f = ss.field("maxChestRows");
+            f.setText("");
+            for (char ch : "45".toCharArray()) ss.typed(ch);
+            ss.key(io.github.junjun1z.inventorytodo.core.Keys.ENTER);
+            return true;
+        });
+        add("opconfig screen: number", 10, () -> {
+            if (!sc().isOp() || ServerSettingsScreen.current == null) return true;
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            ShareServer.Config c = sc().serverConfig();
+            if (c.maxChestRows != 45 && stepTicks < 100) return false;
+            check("settings screen number field changes the server setting", c.maxChestRows == 45, c.maxChestRows);
+            if (shots) dev.screenshot("ops_settings_changed");
+            check("settings screen refuses a number out of range", !ss.setValue("maxChestRows", "0") && c.maxChestRows == 45, ss.status());
+            check("reset button shown for a changed value", ss.press("reset:maxChestRows"), ss.areaIds());
+            return true;
+        });
+        add("opconfig screen: reset", 10, () -> {
+            if (!sc().isOp() || ServerSettingsScreen.current == null) return true;
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            ShareServer.Config c = sc().serverConfig();
+            if (c.maxChestRows != 30 && stepTicks < 100) return false;
+            check("reset button sets the default again", c.maxChestRows == 30, c.maxChestRows);
+            check("status line says saved", ss.status().length() > 0, ss.status());
+            // not OP (as the server would tell): nothing is sent
+            Field opF = ShareClient.class.getDeclaredField("op");
+            opF.setAccessible(true);
+            opF.setBoolean(sc(), false);
+            boolean refused = !ss.setValue("playersCanDeleteOpRows", "false");
+            opF.setBoolean(sc(), true);
+            check("settings screen does not send changes without OP", refused && c.playersCanDeleteOpRows, null);
+            ss.press("reset:playersCanDeleteOpRows");
+            return true;
+        });
+        add("opconfig screen: done", 10, () -> {
+            if (!sc().isOp() || ServerSettingsScreen.current == null) return true;
+            ShareServer.Config c = sc().serverConfig();
+            if (c.playersCanDeleteOpRows && stepTicks < 100) return false;
+            check("reset of a checkbox row", !c.playersCanDeleteOpRows, null);
+            check("Done pressed", ServerSettingsScreen.current.press("done"), null);
+            return true;
+        });
+        add("opconfig screen: closed", 10, () -> {
+            if (!sc().isOp()) return true;
+            if (ServerSettingsScreen.current != null && stepTicks < 60) return false;
+            check("Done closes the settings screen", ServerSettingsScreen.current == null, null);
             dev.closeScreen();
+            if (madeOp) srv("deop " + mc().playerName());
             return true;
         });
         if (mp) {

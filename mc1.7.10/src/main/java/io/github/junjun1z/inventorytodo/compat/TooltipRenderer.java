@@ -10,11 +10,11 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 /** Vanilla-style tooltip drawing (GuiScreen's version is protected). */
-final class TooltipRenderer extends Gui {
+public final class TooltipRenderer extends Gui {
 
-    static final TooltipRenderer INSTANCE = new TooltipRenderer();
+    public static final TooltipRenderer INSTANCE = new TooltipRenderer();
 
-    void draw(List<String> lines, int x, int y, int screenW, int screenH, FontRenderer font) {
+    public void draw(List<String> lines, int x, int y, int screenW, int screenH, FontRenderer font) {
         if (lines.isEmpty()) return;
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         GL11.glDisable(GL12.GL_RESCALE_NORMAL);

@@ -213,4 +213,13 @@ public interface Mc {
     default boolean openInventory() {
         return false;
     }
+
+    /**
+     * Shows the server settings screen in a plain host screen; parent = screen to go back to (null = none).
+     *
+     * @return false if this version has no host screen
+     */
+    default boolean openSettingsScreen(ServerSettingsScreen screen, Object parent) {
+        return false;
+    }
 }

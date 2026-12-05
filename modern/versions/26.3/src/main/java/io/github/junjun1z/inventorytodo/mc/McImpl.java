@@ -676,4 +676,25 @@ public class McImpl implements Mc {
     public static int sdlButton(int button) {
         return button == 0 ? InputConstants.MOUSE_BUTTON_LEFT : button == 1 ? InputConstants.MOUSE_BUTTON_RIGHT : button == 2 ? InputConstants.MOUSE_BUTTON_MIDDLE : button + 1;
     }
+
+    @Override
+    public boolean openSettingsScreen(io.github.junjun1z.inventorytodo.core.ServerSettingsScreen screen, Object parent) {
+        return setScreen(new SettingsScreenHost(screen, parent instanceof net.minecraft.client.gui.screens.Screen ? (net.minecraft.client.gui.screens.Screen) parent : null));
+    }
+
+    /** Minecraft.gui.setScreen (26.2+) or Minecraft.setScreen (26.1) */
+    static boolean setScreen(net.minecraft.client.gui.screens.Screen screen) {
+        try {
+            try {
+                Object gui = Minecraft.class.getField("gui").get(Minecraft.getInstance());
+                gui.getClass().getMethod("setScreen", net.minecraft.client.gui.screens.Screen.class).invoke(gui, screen);
+            } catch (NoSuchFieldException | NoSuchMethodException e) {
+                Minecraft.class.getMethod("setScreen", net.minecraft.client.gui.screens.Screen.class).invoke(Minecraft.getInstance(), screen);
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
 }

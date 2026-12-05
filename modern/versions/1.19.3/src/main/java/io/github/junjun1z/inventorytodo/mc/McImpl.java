@@ -486,4 +486,10 @@ public class McImpl implements Mc {
         return k.getTranslatedKeyMessage()
             .getString();
     }
+
+    @Override
+    public boolean openSettingsScreen(io.github.junjun1z.inventorytodo.core.ServerSettingsScreen screen, Object parent) {
+        Minecraft.getInstance().setScreen(new SettingsScreenHost(screen, parent instanceof net.minecraft.client.gui.screens.Screen ? (net.minecraft.client.gui.screens.Screen) parent : null));
+        return true;
+    }
 }

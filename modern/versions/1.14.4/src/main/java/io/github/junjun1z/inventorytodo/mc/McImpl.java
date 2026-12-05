@@ -488,4 +488,10 @@ public class McImpl implements Mc {
         if (k == null || k.isUnbound()) return null;
         return k.getTranslatedKeyMessage();
     }
+
+    @Override
+    public boolean openSettingsScreen(io.github.junjun1z.inventorytodo.core.ServerSettingsScreen screen, Object parent) {
+        Minecraft.getInstance().setScreen(new SettingsScreenHost(screen, parent instanceof net.minecraft.client.gui.screens.Screen ? (net.minecraft.client.gui.screens.Screen) parent : null));
+        return true;
+    }
 }

@@ -88,7 +88,7 @@ OP（権限レベル 2）、サーバーコンソール、**コマンドブロ�
 | `/invtodo opshare disband <名前>` | 共有リストを削除 |
 | `/invtodo opshare list` | サーバーの全共有リスト |
 | `/invtodo opshare members <名前>` | リストのメンバー |
-| `/invtodo opconfig` | パネルにサーバー設定画面を開く（1.7.10 はチャットにボタン付きで表示） |
+| `/invtodo opconfig` | サーバー設定画面を開く |
 | `/invtodo opconfig <設定> [値]` | 設定を 1 つ表示・変更。→ [サーバー設定](/ja/reference/server-config) |
 
 ### 対象

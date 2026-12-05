@@ -75,6 +75,7 @@ public final class Core {
 
     /** Called at the end of every client tick */
     public static void clientTick() {
+        if (!ServerSettingsScreen.tick()) io.github.junjun1z.inventorytodo.TodoPanel.INSTANCE.openServerSettingsChat();
         try {
             ShareClient.INSTANCE.tick();
         } catch (Throwable t) {

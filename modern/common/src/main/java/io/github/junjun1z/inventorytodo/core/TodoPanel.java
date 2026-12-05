@@ -796,8 +796,14 @@ public final class TodoPanel {
         share().sendCommand("opconfig " + k + " " + next);
     }
 
-    /** opconfig from chat: shows the server settings the next time (now) an inventory opens */
+    /** opconfig from chat: opens the server settings screen */
     public void openServerSettings() {
+        Object screen = mc().openScreen();
+        ServerSettingsScreen.openLater(screen != null && active(screen) ? screen : null);
+    }
+
+    /** Fallback without a settings screen: the server page of the panel (the next time / now an inventory opens) */
+    public void openServerPage() {
         openServerPage = true;
         Object screen = mc().openScreen();
         if (screen != null && active(screen)) applyServerPage();
@@ -892,7 +898,7 @@ public final class TodoPanel {
                 blockedMenu(mx, my);
                 return;
             case 12:
-                serverPage = true;
+                ServerSettingsScreen.openLater(mc().openScreen());
                 return;
             default:
                 return;
