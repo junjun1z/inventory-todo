@@ -216,6 +216,15 @@ public final class OpsSelfTest {
         }
     }
 
+    /** Impulse block "opcheck @p text <text>" at ~3 (powered), comparator at ~4, then "opadd @p text <mark>" at ~5 */
+    private void comparatorChain(String text, String mark) {
+        for (int dx = 3; dx <= 5; dx++) for (int dy = 0; dy <= 1; dy++) at("setblock ~" + dx + " ~" + dy + " ~ minecraft:air");
+        at("setblock ~5 ~ ~ minecraft:command_block{Command:\"invtodo opadd @p text " + mark + "\"}");
+        at("setblock ~4 ~ ~ minecraft:comparator[facing=west]");
+        at("setblock ~3 ~ ~ minecraft:command_block{Command:\"invtodo opcheck @p text " + text + "\"}");
+        at("setblock ~3 ~1 ~ minecraft:redstone_block");
+    }
+
     private TodoEntry row(String text) {
         for (TodoEntry e : store().personal) if (text.equals(e.text) || (e.item != null && text.equals(mc().registryId(e.item)))) return e;
         return null;
@@ -417,6 +426,25 @@ public final class OpsSelfTest {
             check("command block runs /invtodo opadd", row("CB_row") != null && row("CB_row").op, rows());
             at("setblock ~3 ~1 ~ minecraft:air");
             at("setblock ~3 ~ ~ minecraft:air");
+            if (atLeast(1, 13, 0)) comparatorChain("CB_nomatch", "CB_cmp_fail");
+            return true;
+        });
+        if (atLeast(1, 13, 0)) {
+            // opcheck -> comparator -> command block: the comparator only reacts to a match
+            add("command block: opcheck without a match", 10, () -> {
+                if (stepTicks < 30) return false;
+                check("opcheck without a match: comparator stays off", row("CB_cmp_fail") == null, rows());
+                comparatorChain("CB_row", "CB_cmp_ok");
+                return true;
+            });
+            add("command block: opcheck with a match", 10, () -> {
+                if (row("CB_cmp_ok") == null && stepTicks < 100) return false;
+                check("opcheck with a match: comparator powers the next block", row("CB_cmp_ok") != null, rows());
+                for (int dx = 3; dx <= 5; dx++) for (int dy = 0; dy <= 1; dy++) at("setblock ~" + dx + " ~" + dy + " ~ minecraft:air");
+                return true;
+            });
+        }
+        add("command block: cleanup", 10, () -> {
             srv("invtodo opclear @a silent");
             return true;
         });

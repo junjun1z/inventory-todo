@@ -152,7 +152,7 @@ Rows added with `opadd` are **admin rows** and show a lock. By default players c
 
 ### Command blocks
 
-Every OP command works in command blocks. The **success count** is the number of rows that changed (0 = nothing happened), so a comparator behind the block lights up only when something was added, removed or ticked. For `opcheck` it is the count described above. On 1.8–1.12.2 the number is also available as the `QueryResult` stat.
+Every OP command works in command blocks. The **result** is the number of rows that changed; a command that changed nothing (result 0) **fails**, so a comparator behind the block lights up only when something was added, removed or ticked, and for `opcheck` only when there is a match. The exact number (for `opcheck` the count described above) can be stored with `/execute store result ...` (1.13+); on 1.8–1.12.2 it is the `QueryResult` stat.
 
 ```
 /invtodo opadd @p text "Find the hidden library" once

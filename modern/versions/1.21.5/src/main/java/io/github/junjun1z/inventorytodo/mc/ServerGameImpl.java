@@ -47,6 +47,9 @@ public final class ServerGameImpl implements ServerGame {
     // ------------------------------------------------------------------ command
 
     /** Server command (OPs and command blocks); the loaders call this from their command registration event */
+    /** Error lines of the command being run (the last one becomes the exception) */
+    private static java.util.List<String> errors;
+
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         for (String root : new String[] { io.github.junjun1z.inventorytodo.share.Commands.ROOT,
             io.github.junjun1z.inventorytodo.share.Commands.ALIAS }) {
@@ -66,13 +69,26 @@ public final class ServerGameImpl implements ServerGame {
         }
     }
 
-    private static int run(CommandSourceStack src, String line) {
+    private static int run(CommandSourceStack src, String line) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ShareServer s = ShareServer.INSTANCE;
         if (s == null || s.game == null) {
             src.sendFailure(Component.literal("Inventory ToDo: the server is not ready"));
             return 0;
         }
-        return OpCommands.run(s, src, line);
+        java.util.List<String> errs = new java.util.ArrayList<>();
+        errors = errs;
+        int n;
+        try {
+            n = OpCommands.run(s, src, line);
+        } finally {
+            errors = null;
+        }
+        // a run that does not throw counts as a success in command blocks: 0 must throw so comparators stay off
+        for (int i = 0; i < errs.size() - (n == 0 ? 1 : 0); i++) src.sendFailure(Component.literal(errs.get(i)));
+        if (n == 0) throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(new com.mojang.brigadier.LiteralMessage(errs.isEmpty()
+            ? (line.trim().toLowerCase(java.util.Locale.ROOT).startsWith("opcheck") ? "Inventory ToDo: no match (0)" : "Inventory ToDo: nothing changed")
+            : errs.get(errs.size() - 1))).create();
+        return n;
     }
 
     // ------------------------------------------------------------------ sources
@@ -89,7 +105,8 @@ public final class ServerGameImpl implements ServerGame {
 
     @Override
     public void reply(Object source, String text, boolean error) {
-        if (error) src(source).sendFailure(Component.literal(text));
+        if (error && errors != null) errors.add(text);
+        else if (error) src(source).sendFailure(Component.literal(text));
         else src(source).sendSuccess(() -> Component.literal(text), false);
     }
 

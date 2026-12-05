@@ -55,7 +55,7 @@ With the mod on the server, operators, the console and **command blocks** can wr
 - `/invtodo oplist createfor @a Quest-` — give every player **their own server list**: they can't leave or delete it, it has its own **Server** tab, and their personal list stays theirs. Write into it with the target `oplistfor Quest- @p`.
 - `/invtodo opcheck ... done` — count finished rows for a comparator (quest chains); `opswitch` — change the list players see.
 - `/invtodo opconfig` — server settings screen: require the mod, read-only lists, personal lists off, whether players may delete/edit/tick admin rows, auto-remove finished rows, keep the server list on the HUD, rename the tabs, limits. Saved in the world, so a map keeps them.
-- Rows added by OPs show a lock; command blocks report how many rows changed (0 = nothing happened).
+- Rows added by OPs show a lock; in command blocks a command that changed nothing fails, so comparators react only to real changes.
 
 Players get commands too, no OP needed: `/invtodo add item|text|chest`, `remove`, `clear [done]`, `show`. The HUD can show several **pinned lists** at once, each with a header.
 

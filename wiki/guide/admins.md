@@ -101,7 +101,7 @@ Item rows tick themselves when the player holds the items. Text rows are ticked 
 
 ![A command block that ticks the quest](/images/ops-cmdblock.webp)
 
-Run it from wherever your map detects the kill: a command block that tests for the boss, a datapack function or an advancement reward. The success count is the number of rows ticked, so a comparator can trigger the next step only when it actually happened.
+Run it from wherever your map detects the kill: a command block that tests for the boss, a datapack function or an advancement reward. It fails when no row was ticked, so a comparator can trigger the next step only when it actually happened.
 
 ![The quest is done](/images/ops-quest-done.webp)
 
