@@ -658,12 +658,36 @@ public final class ShareLogicTest {
         check("client: send queues whispers", r == null && chat.size() == 1, r);
         // commands parsing
         check("commands: quoted names", Commands.tokens("share create \"My Base\" x").equals(java.util.Arrays.asList("share", "create", "My Base", "x")), null);
-        check("commands: completion", Commands.complete("sh").values.contains("share") && Commands.complete("share cr").values.contains("create"), null);
+        check("commands: completion", Commands.complete("sh").values.contains("sharelist") && Commands.complete("sh").values.contains("show")
+            && !Commands.complete("sh").values.contains("share") && Commands.complete("sharelist cr").values.contains("create") && Commands.complete(
+                "share cr").values.contains("create") && Commands.complete("switch ").values.contains("oplistfor") && Commands.complete(
+                    "switch sharelist ").values.contains(l.name), Commands.complete("sh").values);
         check("commands: hidden subcommands", !Commands.complete("").values.contains("_import"), null);
         Commands.run("switch personal");
         check("commands: switch personal", sc.active() == null, null);
         Commands.run("switch team");
         check("commands: switch by name", sc.active() == l, null);
+        Commands.run("switch personal");
+        Commands.run("switch oplist team");
+        check("commands: switch oplist refuses a shared list", sc.active() == null, null);
+        Commands.run("switch sharelist team");
+        check("commands: switch sharelist", sc.active() == l, null);
+        chat.clear();
+        Commands.run("show");
+        check("commands: show prints the list", chat.size() == 1 + l.rows.size() && chat.get(0).contains(l.name), chat);
+        // HUD: header, current list or pinned lists
+        io.github.junjun1z.inventorytodo.core.Settings hs = Core.settings();
+        check("hud: current list with header", io.github.junjun1z.inventorytodo.core.Hud.devTitles()
+            .equals(java.util.Arrays.asList("inventorytodo.tab.shared: " + l.name)), io.github.junjun1z.inventorytodo.core.Hud.devTitles());
+        hs.hudSource = io.github.junjun1z.inventorytodo.core.Settings.HudSource.PINNED;
+        hs.hudPins.add(new io.github.junjun1z.inventorytodo.core.Settings.Pin("personal", "Mine"));
+        hs.hudPins.add(new io.github.junjun1z.inventorytodo.core.Settings.Pin(l.id, l.name));
+        hs.hudPins.add(new io.github.junjun1z.inventorytodo.core.Settings.Pin("gone", "Gone"));
+        check("hud: pinned lists stacked, missing lists dropped", io.github.junjun1z.inventorytodo.core.Hud.devTitles()
+            .equals(java.util.Arrays.asList("inventorytodo.tab.mine", "inventorytodo.tab.shared: " + l.name)), io.github.junjun1z.inventorytodo.core.Hud
+                .devTitles());
+        hs.hudSource = io.github.junjun1z.inventorytodo.core.Settings.HudSource.CURRENT;
+        hs.hudPins.clear();
         Commands.run("share leave");
         check("commands: leave -> removed", sc.active() == null && sc.lists().isEmpty(), null);
     }

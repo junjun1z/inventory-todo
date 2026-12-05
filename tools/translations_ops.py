@@ -465,6 +465,17 @@ ROWS = [
      "Máximo de linhas de um contêiner após juntar (mais que isso = nada é adicionado)"),
 ]
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from translations_lists import NEW as _NEW, OVERRIDES as _OVR
+_ovr = {r[0]: r for r in _OVR}
+ROWS = [_ovr.pop(r[0], r) for r in ROWS]
+assert not _ovr, list(_ovr)
+_have = {r[0] for r in ROWS}
+for _r in _NEW:
+    assert _r[0] not in _have, _r[0]
+ROWS += _NEW
+
 KEYS = [r[0] for r in ROWS]
 T = {}
 for _i, _lang in enumerate(LANGS):

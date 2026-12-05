@@ -3,6 +3,8 @@ package io.github.junjun1z.inventorytodo.core;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.junjun1z.inventorytodo.share.ShareClient;
+
 /**
  * Small list of unfinished rows drawn on the in-game HUD (no screen open). While a container screen is open the
  * panel draws a "ghost" of it that can be dragged to a free position.
@@ -30,52 +32,132 @@ public final class Hud {
         if (s.hudEnabled) Core.recount(null);
     }
 
-    /** What the HUD shows, measured */
-    private static final class Model {
+    /** One list in the HUD: a header and its rows */
+    private static final class Section {
 
         String title, moreText;
         final List<TodoEntry> rows = new ArrayList<>();
         final List<String> texts = new ArrayList<>(), counters = new ArrayList<>();
+    }
+
+    /** What the HUD shows, measured */
+    private static final class Model {
+
+        final List<Section> sections = new ArrayList<>();
         int x, y, w, h;
     }
 
-    /** @param ghost true = also when there is nothing to show (title only) */
+    /** A list to show: its rows, header and limits */
+    private static final class Source {
+
+        final String key, title;
+        final List<TodoEntry> rows;
+        final int max;
+        final boolean hideDone;
+
+        Source(String key, String title, List<TodoEntry> rows, int max, boolean hideDone) {
+            this.key = key;
+            this.title = title;
+            this.rows = rows;
+            this.max = max;
+            this.hideDone = hideDone;
+        }
+    }
+
+    private static String header(ShareClient sc, ShareClient.SharedList l) {
+        if (l == null) return sc.hasServerMod() ? sc.tabName(ShareClient.TAB_MINE) : Core.mc()
+            .tr("inventorytodo.hud.title");
+        return sc.tabName(l.managed ? ShareClient.TAB_SERVER : ShareClient.TAB_SHARED) + ": " + l.name;
+    }
+
+    /** Lists the HUD shows, top to bottom: the forced oplist (server setting), then the player's choice */
+    static List<Source> sources() {
+        Settings s = Core.settings();
+        ShareClient sc = ShareClient.INSTANCE;
+        TodoStore store = Core.store();
+        List<Source> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        boolean personalOk = !sc.personalOff();
+        if (sc.hasServerMod() && sc.serverConfig().hudForceServerList) {
+            ShareClient.SharedList a = sc.active();
+            ShareClient.SharedList l = a != null && a.managed ? a : sc.tabList(ShareClient.TAB_SERVER);
+            if (l != null && seen.add(l.id)) out.add(new Source(l.id, header(sc, l), l.rows, s.hudMaxRows, s.hudHideDone));
+        }
+        if (s.hudSource == Settings.HudSource.PINNED) {
+            for (Settings.Pin p : s.hudPins) {
+                if ("personal".equals(p.id)) {
+                    if (personalOk && seen.add(p.id)) out.add(new Source(p.id, header(sc, null), store.personal, p.maxRows, p.hideDone));
+                    continue;
+                }
+                ShareClient.SharedList l = sc.list(p.id);
+                if (l != null && seen.add(l.id)) out.add(new Source(l.id, header(sc, l), l.rows, p.maxRows, p.hideDone));
+            }
+        } else {
+            ShareClient.SharedList l = sc.active();
+            if (l != null) {
+                if (seen.add(l.id)) out.add(new Source(l.id, header(sc, l), l.rows, s.hudMaxRows, s.hudHideDone));
+            } else if (personalOk && seen.add("personal")) out.add(new Source("personal", header(sc, null), store.personal, s.hudMaxRows,
+                s.hudHideDone));
+        }
+        return out;
+    }
+
+    /** Development: headers of the lists the HUD would show (tests) */
+    public static List<String> devTitles() {
+        List<String> out = new ArrayList<>();
+        for (Source so : sources()) out.add(so.title);
+        return out;
+    }
+
+    /** @param ghost true = also when there is nothing to show (titles only) */
     private static Model model(Gfx g, boolean ghost) {
         Settings s = Core.settings();
         Mc mc = Core.mc();
         if (!s.hudEnabled || mc == null || !mc.hasPlayer()) return null;
-        TodoStore store = Core.store();
-        store.ensureLoaded();
+        Core.store()
+            .ensureLoaded();
         Model m = new Model();
-        List<TodoEntry> rows = new ArrayList<>();
-        int done = 0;
-        for (TodoEntry e : store.entries) {
-            if (e.isDone()) {
-                done++;
-                if (s.hudHideDone) continue;
+        int w = 0, h = 2;
+        List<Source> src = sources();
+        for (Source so : src) {
+            List<TodoEntry> rows = new ArrayList<>();
+            int done = 0;
+            for (TodoEntry e : so.rows) {
+                if (e.isDone()) {
+                    done++;
+                    if (so.hideDone) continue;
+                }
+                rows.add(e);
             }
-            rows.add(e);
+            if (rows.isEmpty() && !ghost) continue;
+            Section sec = new Section();
+            int more = Math.max(0, rows.size() - so.max);
+            if (more > 0) rows = rows.subList(0, so.max);
+            sec.rows.addAll(rows);
+            sec.title = g.trim(so.title, 130) + " §7" + done + "/" + so.rows.size();
+            w = Math.max(w, g.textWidth(sec.title));
+            for (TodoEntry e : rows) {
+                String t = g.trim(e.displayText(), 130);
+                String c = e.item == null ? "" : (e.target > 0 ? e.have + "/" + e.target : String.valueOf(e.have));
+                sec.texts.add(t);
+                sec.counters.add(c);
+                w = Math.max(w, (e.item != null ? 12 : 0) + g.textWidth(t) + (c.isEmpty() ? 0 : 6 + g.textWidth(c)));
+            }
+            sec.moreText = more > 0 ? mc.tr("inventorytodo.hud.more", more) : null;
+            if (sec.moreText != null) w = Math.max(w, g.textWidth(sec.moreText));
+            h += (m.sections.isEmpty() ? 0 : 4) + 12 + rows.size() * ROW_H + (sec.moreText != null ? 10 : 0);
+            m.sections.add(sec);
         }
-        if (rows.isEmpty() && !ghost) return null;
-        int more = Math.max(0, rows.size() - s.hudMaxRows);
-        if (more > 0) rows = rows.subList(0, s.hudMaxRows);
-        m.rows.addAll(rows);
-
-        io.github.junjun1z.inventorytodo.share.ShareClient.SharedList shared = io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE
-            .active();
-        m.title = g.trim(shared != null ? shared.name : mc.tr("inventorytodo.hud.title"), 130) + " §7" + done + "/" + store.entries.size();
-        int w = g.textWidth(m.title);
-        for (TodoEntry e : rows) {
-            String t = g.trim(e.displayText(), 130);
-            String c = e.item == null ? "" : (e.target > 0 ? e.have + "/" + e.target : String.valueOf(e.have));
-            m.texts.add(t);
-            m.counters.add(c);
-            w = Math.max(w, (e.item != null ? 12 : 0) + g.textWidth(t) + (c.isEmpty() ? 0 : 6 + g.textWidth(c)));
+        if (m.sections.isEmpty()) {
+            if (!ghost) return null;
+            Section sec = new Section();
+            sec.title = mc.tr(src.isEmpty() ? "inventorytodo.tab.none" : "inventorytodo.hud.title");
+            w = g.textWidth(sec.title);
+            h += 12;
+            m.sections.add(sec);
         }
-        m.moreText = more > 0 ? mc.tr("inventorytodo.hud.more", more) : null;
-        if (m.moreText != null) w = Math.max(w, g.textWidth(m.moreText));
         m.w = w + 8;
-        m.h = 14 + rows.size() * ROW_H + (m.moreText != null ? 10 : 0) + 2;
+        m.h = h + 2;
         place(m, s, mc.screenWidth(), mc.screenHeight());
         return m;
     }
@@ -166,25 +248,37 @@ public final class Hud {
     private static void draw(Gfx g, Model m, int bg) {
         int x = m.x, y = m.y, w = m.w;
         g.fill(x, y, x + w, y + m.h, bg);
-        g.text(m.title, x + 4, y + 3, 0xFFFFFFFF, true);
-        int ry = y + 14;
-        for (int i = 0; i < m.rows.size(); i++) {
-            TodoEntry e = m.rows.get(i);
-            int tx = x + 4;
-            if (e.item != null) {
-                // half-size icon area: draw a coloured marker instead of a full item to keep the HUD compact
-                g.fill(tx, ry + 2, tx + 8, ry + 10, e.isDone() ? 0xFF3CB043 : (e.have > 0 ? 0xFFE0C040 : 0xFFB04040));
-                tx += 12;
+        int ry = y + 3;
+        for (int k = 0; k < m.sections.size(); k++) {
+            Section sec = m.sections.get(k);
+            if (k > 0) {
+                g.fill(x + 2, ry, x + w - 2, ry + 1, 0x40FFFFFF);
+                ry += 3;
             }
-            int col = e.isDone() ? 0xFF808080 : 0xFFE0E0E0;
-            g.text((e.isDone() ? "§m" : "") + m.texts.get(i), tx, ry + 2, col, true);
-            String c = m.counters.get(i);
-            if (!c.isEmpty()) {
-                int ccol = e.isDone() ? 0xFF55FF55 : (e.have > 0 ? 0xFFFFFF55 : 0xFFFF7777);
-                g.text(c, x + w - 4 - g.textWidth(c), ry + 2, ccol, true);
+            g.text(sec.title, x + 4, ry, 0xFFFFFFFF, true);
+            ry += 11;
+            for (int i = 0; i < sec.rows.size(); i++) {
+                TodoEntry e = sec.rows.get(i);
+                int tx = x + 4;
+                if (e.item != null) {
+                    // a coloured marker instead of a full item keeps the HUD compact
+                    g.fill(tx, ry + 2, tx + 8, ry + 10, e.isDone() ? 0xFF3CB043 : (e.have > 0 ? 0xFFE0C040 : 0xFFB04040));
+                    tx += 12;
+                }
+                int col = e.isDone() ? 0xFF808080 : 0xFFE0E0E0;
+                g.text((e.isDone() ? "§m" : "") + sec.texts.get(i), tx, ry + 2, col, true);
+                String c = sec.counters.get(i);
+                if (!c.isEmpty()) {
+                    int ccol = e.isDone() ? 0xFF55FF55 : (e.have > 0 ? 0xFFFFFF55 : 0xFFFF7777);
+                    g.text(c, x + w - 4 - g.textWidth(c), ry + 2, ccol, true);
+                }
+                ry += ROW_H;
             }
-            ry += ROW_H;
+            if (sec.moreText != null) {
+                g.text(sec.moreText, x + 4, ry + 1, 0xFF9090A0, true);
+                ry += 10;
+            }
+            ry += 1;
         }
-        if (m.moreText != null) g.text(m.moreText, x + 4, ry + 1, 0xFF9090A0, true);
     }
 }

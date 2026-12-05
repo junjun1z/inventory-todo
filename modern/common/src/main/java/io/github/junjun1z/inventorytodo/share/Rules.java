@@ -21,16 +21,23 @@ public final class Rules {
             .sharedId() == null;
     }
 
+    /** The server turned personal lists off and the personal list is shown */
+    public static boolean personalOffShown() {
+        ShareServer.Config c = cfg();
+        return c != null && !c.personalList && personalShown();
+    }
+
     /** Rows may be added to the list shown */
     public static boolean canAdd() {
         ShareServer.Config c = cfg();
+        if (personalOffShown()) return false;
         return c == null || !personalShown() || c.playersCanEdit;
     }
 
     /** Rows may be added to the personal list (import, received lists) */
     public static boolean canAddPersonal() {
         ShareServer.Config c = cfg();
-        return c == null || c.playersCanEdit;
+        return c == null || (c.playersCanEdit && c.personalList);
     }
 
     public static boolean canReorder() {
@@ -41,13 +48,14 @@ public final class Rules {
     public static boolean canEdit(TodoEntry e) {
         ShareServer.Config c = cfg();
         if (c == null) return true;
-        if (personalShown() && !c.playersCanEdit) return false;
+        if (personalShown() && (!c.playersCanEdit || !c.personalList)) return false;
         return !e.op || c.playersCanEditOpRows;
     }
 
     public static boolean canDelete(TodoEntry e) {
         ShareServer.Config c = cfg();
         if (c == null) return true;
+        if (personalOffShown()) return false;
         boolean edit = !personalShown() || c.playersCanEdit;
         if (!e.op) return edit;
         if ((c.deleteDoneOpRows || c.autoRemoveDoneOpRows) && e.isDone()) return true;
@@ -58,6 +66,7 @@ public final class Rules {
     public static boolean canTick(TodoEntry e) {
         ShareServer.Config c = cfg();
         if (c == null) return true;
+        if (personalOffShown()) return false;
         if (e.op) return c.opRowsManualDone;
         if (e.item == null && e.missingItemData == null) return true; // text rows can always be ticked
         return !personalShown() || c.playersCanEdit;

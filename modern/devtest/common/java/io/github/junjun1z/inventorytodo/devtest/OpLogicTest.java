@@ -352,49 +352,69 @@ final class OpLogicTest {
         chest.add(named("minecraft:paper", "Find the cave", 1));
         chest.add(st("minecraft:iron_ingot{x:1}", 1));
         g.containers.put("ow:10,64,-4", chest);
-        check("chest: shared list unknown", OpCommands.run(s, "console", "opadd shared Quests chest 10 64 -4") == 0, null);
-        check("opshare create (server-managed)", OpCommands.run(s, "console", "opshare create Quests") == 1 && s.idByName("Quests") != null
+        check("chest: oplist unknown", OpCommands.run(s, "console", "opadd oplist Quests chest 10 64 -4") == 0, null);
+        check("oplist create (always server-managed)", OpCommands.run(s, "console", "oplist create Quests") == 1 && s.idByName("Quests") != null
             && Proto.str(s.state(s.idByName("Quests")), "owner", "x")
                 .isEmpty(), null);
-        n = OpCommands.run(s, "console", "opadd shared Quests chest ~ ~ ~-0.5");
+        check("oplist create: no owner argument", OpCommands.run(s, "console", "oplist create Other Steve") == 0 && s.idByName("Other") == null, null);
+        g.replies.clear();
+        check("sharelist target on an oplist: clear error", OpCommands.run(s, "console", "opadd sharelist Quests text x") == 0 && g.replies.get(0)
+            .contains("server list"), g.replies);
+        n = OpCommands.run(s, "console", "opadd oplist Quests chest ~ ~ ~-0.5");
         check("chest: merge, named papers, relative coordinates", n == 5 && texts(rowsOf(s, "Quests")).equals(Arrays.asList("minecraft:diamondx7",
             "Find the cave", "minecraft:paperx2", "Find the cave", "minecraft:iron_ingot{x:1}x1")), texts(rowsOf(s, "Quests")));
-        check("chest once: nothing new", OpCommands.run(s, "console", "opadd shared Quests chest 10 64 -4 once") == 0, null);
-        check("no container", OpCommands.run(s, "console", "opadd shared Quests chest 0 0 0") == 0, null);
-        check("unknown dimension", OpCommands.run(s, "console", "opadd shared Quests chest 10 64 -4 in minecraft:moon") == 0, null);
+        check("chest once: nothing new", OpCommands.run(s, "console", "opadd oplist Quests chest 10 64 -4 once") == 0, null);
+        check("no container", OpCommands.run(s, "console", "opadd oplist Quests chest 0 0 0") == 0, null);
+        check("unknown dimension", OpCommands.run(s, "console", "opadd oplist Quests chest 10 64 -4 in minecraft:moon") == 0, null);
         g.unloaded = true;
-        check("chunk never generated", OpCommands.run(s, "console", "opadd shared Quests chest 10 64 -4") == 0 && g.replies.get(g.replies.size() - 1)
+        check("chunk never generated", OpCommands.run(s, "console", "opadd oplist Quests chest 10 64 -4") == 0 && g.replies.get(g.replies.size() - 1)
             .contains("never generated"), g.replies.get(g.replies.size() - 1));
         g.unloaded = false;
         OpCommands.run(s, "console", "opconfig maxChestRows 4");
         g.replies.clear();
-        check("maxChestRows: too many -> nothing added", OpCommands.run(s, "console", "opadd shared Quests chest 10 64 -4") == 0
+        check("maxChestRows: too many -> nothing added", OpCommands.run(s, "console", "opadd oplist Quests chest 10 64 -4") == 0
             && rowsOf(s, "Quests").size() == 5 && g.replies.get(0)
                 .contains("5 rows"), g.replies);
         OpCommands.run(s, "console", "opconfig maxChestRows 30");
-        OpCommands.run(s, "console", "opadd shared Quests text \"Extra\"");
-        OpCommands.run(s, "console", "opadd shared Quests item minecraft:diamond 7");
-        n = OpCommands.run(s, "console", "opremove shared Quests chest 10 64 -4");
+        OpCommands.run(s, "console", "opadd oplist Quests text \"Extra\"");
+        OpCommands.run(s, "console", "opadd oplist Quests item minecraft:diamond 7");
+        n = OpCommands.run(s, "console", "opremove oplist Quests chest 10 64 -4");
         check("opremove chest = exact inverse (one row per chest row)", n == 5 && texts(rowsOf(s, "Quests")).equals(Arrays.asList("minecraft:diamondx7",
             "Extra")), texts(rowsOf(s, "Quests")));
 
-        // ---- shared lists: createfor, add, auto switch, protection
+        // ---- oplists: createfor (prefix required, one per player and prefix), auto switch, protection
         h.inbox.clear();
-        n = OpCommands.run(s, "console", "opshare createfor @a Quest-");
+        int before0 = s.listCount();
+        check("createfor without prefix: error", OpCommands.run(s, "console", "oplist createfor @a") == 0 && s.listCount() == before0, null);
+        n = OpCommands.run(s, "console", "oplist createfor @a Quest-");
         check("createfor: one list per player (also without the mod)", n == 4 && s.idByName("Quest-Alex") != null && s.idByName("Quest-Vanilla") != null,
             n);
         check("createfor: auto switch", h.last(alex, "switch") != null, null);
-        n = OpCommands.run(s, "console", "opshare createfor Alex Quest-");
-        check("createfor is idempotent", n == 1 && s.listCount() == 5, s.listCount());
+        n = OpCommands.run(s, "console", "oplist createfor Alex Quest-");
+        check("createfor is idempotent", n == 1 && s.listCount() == before0 + 4, s.listCount());
+        n = OpCommands.run(s, "console", "oplist createfor Alex Build- silent");
+        check("createfor: another prefix = another list", n == 1 && s.idByName("Build-Alex") != null && s.listCount() == before0 + 5, s.listCount());
         String qa = s.idByName("Quest-Alex");
         h.inbox.clear();
         OpCommands.run(s, "console", "opadd Alex item minecraft:gold_ingot 3");
-        check("player target uses their createfor list", texts(Proto.arr(s.state(qa), "rows")).equals(Arrays.asList("minecraft:gold_ingotx3"))
-            && h.last(alex, "padd") == null, texts(Proto.arr(s.state(qa), "rows")));
+        check("player target = always the personal list", texts(Proto.arr(s.state(qa), "rows")).isEmpty() && h.last(alex, "padd") != null, texts(Proto
+            .arr(s.state(qa), "rows")));
+        OpCommands.run(s, "console", "opremove Alex item minecraft:gold_ingot");
+        h.inbox.clear();
+        n = OpCommands.run(s, "console", "opadd oplistfor Quest- Alex item minecraft:gold_ingot 3");
+        check("oplistfor target uses the player's list of that prefix", n == 1 && texts(Proto.arr(s.state(qa), "rows")).equals(Arrays.asList(
+            "minecraft:gold_ingotx3")) && h.last(alex, "padd") == null, texts(Proto.arr(s.state(qa), "rows")));
+        g.replies.clear();
+        check("oplistfor: no list with that prefix", OpCommands.run(s, "console", "opadd oplistfor Nope- Alex text x") == 0 && g.replies.get(0)
+            .contains("Nope-"), g.replies);
+        g.replies.clear();
+        n = OpCommands.run(s, "console", "opadd oplistfor Build- @a text x silent");
+        check("oplistfor with a selector: partial success", n == 1 && g.replies.size() == 4, g.replies);
+        check("oplist target on a player's createfor list", OpCommands.run(s, "console", "opview oplist Quest-Alex") >= 1, null);
         s.onMessage(alex, m("leave", "list", qa));
-        check("server-managed list: members cannot leave", s.devHasMember(qa, alex) && h.gotMsg(alex, "inventorytodo.op.msg.managed"), null);
+        check("server list: members cannot leave", s.devHasMember(qa, alex) && h.gotMsg(alex, "inventorytodo.op.msg.managed"), null);
         s.onMessage(alex, m("invite", "list", qa, "player", "Steve"));
-        check("server-managed list: no member invites", h.countType(steve, "invite") == 0, null);
+        check("server list: no member invites", h.countType(steve, "invite") == 0, null);
         String rid = Proto.str(Proto.arr(s.state(qa), "rows")
             .get(0)
             .getAsJsonObject(), "id", "");
@@ -418,7 +438,7 @@ final class OpLogicTest {
             .get(0)
             .getAsJsonObject();
         check("OP row: text and tick locked by default", "".equals(Proto.str(r0, "text", "?")) && !Proto.bool(r0, "done", true), r0);
-        OpCommands.run(s, "console", "opdone Alex item minecraft:gold_ingot");
+        OpCommands.run(s, "console", "opdone oplistfor Quest- Alex item minecraft:gold_ingot");
         s.onMessage(alex, m("ops", "list", qa, "ops", ops));
         check("deleteDoneOpRows: a done OP row can be deleted", Proto.arr(s.state(qa), "rows")
             .size() == 0, null);
@@ -431,7 +451,7 @@ final class OpLogicTest {
         check("players cannot add OP rows", texts(Proto.arr(s.state(qa), "rows")).equals(Arrays.asList("fake op row(p)")), texts(Proto.arr(s.state(
             qa), "rows")));
         OpCommands.run(s, "console", "opconfig playersCanDeleteOpRows true");
-        OpCommands.run(s, "console", "opadd Alex text \"Bonus\" silent");
+        OpCommands.run(s, "console", "opadd oplistfor Quest- Alex text \"Bonus\" silent");
         String bonus = null;
         for (JsonElement e : Proto.arr(s.state(qa), "rows")) if ("Bonus".equals(Proto.str(e.getAsJsonObject(), "text", ""))) bonus = Proto.str(e
             .getAsJsonObject(), "id", "");
@@ -442,22 +462,119 @@ final class OpLogicTest {
         OpCommands.run(s, "console", "opconfig playersCanDeleteOpRows false");
         check("settings change is sent to every client", h.last(steve, "cfg") != null, null);
 
-        // ---- opshare add / kick / owner / disband / list / members
+        // ---- oplist add / kick / rename / disband / list / members
         h.inbox.clear();
-        check("opshare add (no consent, auto switch on managed lists)", OpCommands.run(s, "console", "opshare add Quests Steve") == 1 && s
-            .devHasMember(s.idByName("Quests"), steve) && h.last(steve, "switch") != null, null);
-        check("opshare add again: already a member", OpCommands.run(s, "console", "opshare add Quests Steve") == 0, null);
-        check("opshare members", OpCommands.run(s, "console", "opshare members Quests") == 1, null);
-        check("opshare owner turns it into a normal list", OpCommands.run(s, "console", "opshare owner Quests Steve") == 1 && "Steve".equals(Proto
-            .str(s.state(s.idByName("Quests")), "owner", "")), null);
-        check("opshare kick", OpCommands.run(s, "console", "opshare kick Quests Steve") == 1, null);
-        check("normal list without members is deleted", s.idByName("Quests") == null, null);
-        check("opshare list", OpCommands.run(s, "console", "opshare list") == s.listCount(), null);
-        check("opshare create with owner", OpCommands.run(s, "console", "opshare create \"Team A\" Steve") == 1 && "Steve".equals(Proto.str(s.state(s
-            .idByName("Team A")), "owner", "")), null);
-        check("opshare create: name taken", OpCommands.run(s, "console", "opshare create \"team a\"") == 0, null);
-        check("opshare disband", OpCommands.run(s, "console", "opshare disband \"Team A\"") == 1 && s.idByName("Team A") == null, null);
+        check("oplist add (no consent, auto switch on server lists)", OpCommands.run(s, "console", "oplist add Quests Steve") == 1 && s
+            .devHasMember(s.idByName("Quests"), steve) && h.last(steve, "switch") != null && h.gotMsg(steve, "inventorytodo.op.notice.added_to_oplist"),
+            null);
+        check("oplist add again: already a member", OpCommands.run(s, "console", "oplist add Quests Steve") == 0, null);
+        check("oplist members", OpCommands.run(s, "console", "oplist members Quests") == 1, null);
+        check("oplist owner is gone", OpCommands.run(s, "console", "oplist owner Quests Steve") == 0 && Proto.str(s.state(s.idByName("Quests")), "owner",
+            "x")
+            .isEmpty(), null);
+        check("oplist kick", OpCommands.run(s, "console", "oplist kick Quests Steve") == 1 && !s.devHasMember(s.idByName("Quests"), steve), null);
+        check("server list without members stays", s.idByName("Quests") != null, null);
+        check("oplist list", OpCommands.run(s, "console", "oplist list") == s.listCount(), null);
+        check("oplist create: name taken", OpCommands.run(s, "console", "oplist create \"quests\"") == 0, null);
+        check("oplist rename", OpCommands.run(s, "console", "oplist rename Quests \"Main quests\"") == 1 && s.idByName("Main quests") != null && s
+            .idByName("Quests") == null, null);
+        check("oplist rename: name taken", OpCommands.run(s, "console", "oplist rename \"Main quests\" Quest-Alex") == 0, null);
         check("opview", OpCommands.run(s, "console", "opview Alex") >= 1, null);
+        check("opshare is gone (renamed to oplist)", OpCommands.run(s, "console", "opshare list") == 0, null);
+
+        // ---- OPs manage players' shared lists with oplist commands
+        s.onMessage(steve, m("create", "name", "Team"));
+        String team = s.idByName("Team");
+        check("player made a shared list", team != null && "Steve".equals(Proto.str(s.state(team), "owner", "")), null);
+        g.replies.clear();
+        check("oplist target on a shared list: clear error", OpCommands.run(s, "console", "opadd oplist Team text x") == 0 && g.replies.get(0)
+            .contains("shared list"), g.replies);
+        check("opadd sharelist", OpCommands.run(s, "console", "opadd sharelist Team text \"Wood\"") == 1, null);
+        check("OP adds a member to a shared list", OpCommands.run(s, "console", "oplist add Team Alex") == 1 && s.devHasMember(team, alex), null);
+        check("OP renames a shared list", OpCommands.run(s, "console", "oplist rename Team Team2") == 1 && s.idByName("Team2") != null, null);
+        check("OP kicks from a shared list", OpCommands.run(s, "console", "oplist kick Team2 Alex") == 1 && !s.devHasMember(team, alex), null);
+        check("oplist members on a shared list", OpCommands.run(s, "console", "oplist members Team2") == 1, null);
+        h.inbox.clear();
+        check("OP disbands a shared list", OpCommands.run(s, "console", "oplist disband Team2") == 1 && s.idByName("Team2") == null, null);
+        JsonObject rm = h.last(steve, "removed");
+        check("disband by an admin: reason told", rm != null && "disbanded_admin".equals(Proto.str(rm, "reason", "")), rm);
+
+        // ---- opcheck
+        OpCommands.run(s, "console", "oplist create Check");
+        OpCommands.run(s, "console", "opadd oplist Check item minecraft:diamond 5 silent");
+        OpCommands.run(s, "console", "opadd oplist Check text \"Talk to Bob\" silent");
+        OpCommands.run(s, "console", "opadd oplist Check text \"Talk to Bob\" silent");
+        OpCommands.run(s, "console", "opdone oplist Check text \"Talk to Bob\" silent");
+        check("opcheck item", OpCommands.run(s, "console", "opcheck oplist Check item minecraft:diamond") == 1, null);
+        check("opcheck item with count", OpCommands.run(s, "console", "opcheck oplist Check item minecraft:diamond 5") == 1 && OpCommands.run(s,
+            "console", "opcheck oplist Check item minecraft:diamond 6") == 0, null);
+        check("opcheck item done = only finished rows", OpCommands.run(s, "console", "opcheck oplist Check item minecraft:diamond done") == 0, null);
+        check("opcheck text counts rows", OpCommands.run(s, "console", "opcheck oplist Check text \"Talk to Bob\"") == 2 && OpCommands.run(s,
+            "console", "opcheck oplist Check text \"Talk to Bob\" done") == 2, null);
+        check("opcheck: nothing", OpCommands.run(s, "console", "opcheck oplist Check text \"nope\"") == 0, null);
+        check("opcheck on a personal list", OpCommands.run(s, "console", "opcheck Alex text \"own note\"") == 1, null);
+        check("opcheck changes nothing", rowsOf(s, "Check").size() == 3, null);
+
+        // ---- opswitch
+        h.inbox.clear();
+        check("opswitch to an oplist", OpCommands.run(s, "console", "opswitch Alex oplist Quest-Alex") == 1 && qa.equals(Proto.str(h.last(alex,
+            "switch"), "list", "")) && h.gotMsg(alex, "inventorytodo.op.notice.switched"), h.last(alex, "switch"));
+        h.inbox.clear();
+        check("opswitch: must be a member", OpCommands.run(s, "console", "opswitch Alex oplist Check") == 0 && h.last(alex, "switch") == null, null);
+        check("opswitch personal (silent)", OpCommands.run(s, "console", "opswitch Alex personal silent") == 1 && Proto.bool(h.last(alex, "switch"),
+            "personal", false) && !h.gotMsg(alex, "inventorytodo.op.notice.switched"), h.last(alex, "switch"));
+        check("opswitch oplistfor", OpCommands.run(s, "console", "opswitch @a oplistfor Build-") == 1 && s.idByName("Build-Alex").equals(Proto.str(h
+            .last(alex, "switch"), "list", "")), null);
+
+        // ---- OPs manage lists from the panel
+        String check = s.idByName("Check");
+        h.inbox.clear();
+        s.onMessage(op, m("add", "list", check, "player", "Steve"));
+        check("panel: a non-member OP cannot manage", !s.devHasMember(check, steve), null);
+        OpCommands.run(s, "console", "oplist add Check Admin silent");
+        s.onMessage(op, m("add", "list", check, "player", "Steve"));
+        check("panel: OP member adds without consent", s.devHasMember(check, steve), null);
+        s.onMessage(steve, m("add", "list", check, "player", "Alex"));
+        check("panel: non-OP cannot add", !s.devHasMember(check, alex) && h.gotMsg(steve, "inventorytodo.op.no_permission"), null);
+        s.onMessage(steve, m("kick", "list", check, "player", "Admin"));
+        check("panel: non-OP cannot kick on an oplist", s.devHasMember(check, op), null);
+        s.onMessage(op, m("rename", "list", check, "name", "Check2"));
+        check("panel: OP renames an oplist", s.idByName("Check2") != null, null);
+        s.onMessage(op, m("kick", "list", check, "player", "Steve"));
+        check("panel: OP kicks", !s.devHasMember(check, steve), null);
+        s.onMessage(steve, m("create", "name", "Steves"));
+        String st = s.idByName("Steves");
+        s.onMessage(op, m("kick", "list", st, "player", "Steve"));
+        check("panel: OP who is not a member cannot touch a shared list", s.devHasMember(st, steve), null);
+        OpCommands.run(s, "console", "oplist add Steves Admin silent");
+        s.onMessage(op, m("rename", "list", st, "name", "SteveB"));
+        check("panel: OP member manages a shared list like its owner", s.idByName("SteveB") != null, null);
+        s.onMessage(op, m("disband", "list", st));
+        check("panel: OP disbands a shared list", s.idByName("SteveB") == null, null);
+        s.onMessage(op, m("disband", "list", check));
+        check("panel: OP disbands an oplist", s.idByName("Check2") == null, null);
+
+        // ---- personal lists off, text settings
+        h.inbox.clear();
+        check("personalList off", OpCommands.run(s, "console", "opconfig personalList off") == 1 && !s.config().personalList && !Proto.bool(Proto.obj(h.last(alex,
+            "cfg"), "cfg"), "personalList", true), h.last(alex, "cfg"));
+        g.replies.clear();
+        check("personalList off: personal target refused", OpCommands.run(s, "console", "opadd Alex text x") == 0 && g.replies.get(0)
+            .contains("disabled"), g.replies);
+        check("personalList off: personal data kept", texts(s.personalState(alex)).contains("own note(p)"), texts(s.personalState(alex)));
+        check("personalList off: oplists still work", OpCommands.run(s, "console", "opadd oplistfor Quest- Alex text y silent") == 1, null);
+        OpCommands.run(s, "console", "opconfig personalList on");
+        check("tab name set", OpCommands.run(s, "console", "opconfig tabNameServer \"Daily quest\"") == 1 && "Daily quest".equals(s.config().tabNameServer),
+            s.config().tabNameServer);
+        check("tab name too long", OpCommands.run(s, "console", "opconfig tabNameServer \"Thirteen char\"") == 0 && "Daily quest".equals(s.config()
+            .tabNameServer), null);
+        check("tab name colour codes stripped", OpCommands.run(s, "console", "opconfig tabNameMine \u00a7cMine") == 1 && "Mine".equals(s.config().tabNameMine),
+            s.config().tabNameMine);
+        check("tab name back to default", OpCommands.run(s, "console", "opconfig tabNameServer default") == 1 && OpCommands.run(s, "console",
+            "opconfig tabNameMine \"\"") == 1 && s.config().tabNameServer.isEmpty() && s.config().tabNameMine.isEmpty(), null);
+        check("hudForceServerList", OpCommands.run(s, "console", "opconfig hudForceServerList on") == 1 && s.config().hudForceServerList, null);
+        check("any setting back to default", OpCommands.run(s, "console", "opconfig hudForceServerList default") == 1 && !s.config().hudForceServerList,
+            null);
 
         // ---- permissions: forwarded commands
         h.inbox.clear();
@@ -465,9 +582,8 @@ final class OpLogicTest {
         check("forwarded command from a non-OP is refused", h.gotMsg(alex, "inventorytodo.op.no_permission") && h.last(steve, "padd") == null
             && !h.gotMsg(steve, "inventorytodo.op.notice.added"), null);
         s.onMessage(op, m("cmd", "line", "opadd Steve text hi"));
-        check("forwarded command from an OP runs (translated feedback)", h.gotMsg(op, "inventorytodo.op.ok.added") && texts(Proto.arr(s.state(s.idByName(
-            "Quest-Steve")), "rows")).contains("hi"),
-            null);
+        check("forwarded command from an OP runs (translated feedback)", h.gotMsg(op, "inventorytodo.op.ok.added") && texts(s.personalState(steve))
+            .contains("hi"), texts(s.personalState(steve)));
         h.inbox.clear();
         boolean before = s.config().playersCanEdit;
         s.onMessage(alex, m("cmd", "line", "opconfig playersCanEdit " + !before));
@@ -497,11 +613,17 @@ final class OpLogicTest {
 
         // ---- completion
         List<String> c1 = OpCommands.candidates(Arrays.asList("opadd"), names());
-        List<String> c2 = OpCommands.candidates(Arrays.asList("opadd", "shared", "Quests"), names());
+        List<String> c2 = OpCommands.candidates(Arrays.asList("opadd", "oplist", "Quests"), names());
         List<String> c3 = OpCommands.candidates(Arrays.asList("opadd", "Alex", "chest", "1", "2", "3"), names());
         List<String> c4 = OpCommands.candidates(Arrays.asList("opconfig", "requireMod"), names());
-        check("completion", c1.contains("shared") && c1.contains("@a") && c1.contains("Alex") && c2.contains("chest") && c3.contains("in") && c4
-            .contains("true"), c1 + " " + c2 + " " + c3 + " " + c4);
+        List<String> c5 = OpCommands.candidates(Arrays.asList("oplist"), names());
+        List<String> c6 = OpCommands.candidates(Arrays.asList("opswitch", "Alex"), names());
+        List<String> c7 = OpCommands.candidates(Arrays.asList("opadd", "oplistfor"), names());
+        List<String> c8 = OpCommands.candidates(Arrays.asList("opadd", "sharelist"), names());
+        check("completion", c1.contains("sharelist") && c1.contains("oplist") && c1.contains("oplistfor") && !c1.contains("shared") && c1.contains(
+            "@a") && c1.contains("Alex") && c2.contains("chest") && c3.contains("in") && c4.contains("true") && c5.contains("createfor") && c5
+                .contains("rename") && !c5.contains("owner") && c6.contains("personal") && c6.contains("oplistfor") && c7.contains("Quest-") && c8
+                    .contains("Team") && !c8.contains("Quests"), c1 + " " + c2 + " " + c3 + " " + c4 + " " + c5 + " " + c6 + " " + c7 + " " + c8);
     }
 
     private static OpCommands.Names names() {
@@ -513,8 +635,13 @@ final class OpLogicTest {
             }
 
             @Override
-            public java.util.Collection<String> lists() {
-                return Arrays.asList("Quests");
+            public java.util.Collection<String> lists(Boolean managed) {
+                return managed == null ? Arrays.asList("Quests", "Team") : managed ? Arrays.asList("Quests") : Arrays.asList("Team");
+            }
+
+            @Override
+            public java.util.Collection<String> prefixes() {
+                return Arrays.asList("Quest-");
             }
 
             @Override

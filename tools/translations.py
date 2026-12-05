@@ -201,7 +201,7 @@ def _load_extra(name):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
     if not os.path.exists(path):
         return None
-    ns = {}
+    ns = {"__file__": path}
     with open(path, encoding="utf-8") as f:
         exec(compile(f.read(), path, "exec"), ns)
     return ns["KEYS"], ns["T"]

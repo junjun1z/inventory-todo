@@ -36,6 +36,29 @@ public final class Settings {
         FREE // dragged while an inventory was open (hudFreeX / hudFreeY)
     }
 
+    /** What the HUD shows: the list shown in the panel, or the pinned lists */
+    public enum HudSource {
+        CURRENT,
+        PINNED
+    }
+
+    /** One list pinned to the HUD ("personal" or a shared list id) with its own limits */
+    public static final class Pin {
+
+        public String id = "personal";
+        /** Name when it was pinned (lists not on this server are skipped) */
+        public String name = "";
+        public int maxRows = 6;
+        public boolean hideDone = true;
+
+        public Pin() {}
+
+        public Pin(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+    }
+
     // ---- options ----
     /** Modifier for "modifier + click adds the hovered item": ALT / CTRL / SHIFT */
     public String addModifier = "ALT";
@@ -52,6 +75,8 @@ public final class Settings {
     public int hudMaxRows = 6;
     /** Hide finished rows on the HUD */
     public boolean hudHideDone = true;
+    public HudSource hudSource = HudSource.CURRENT;
+    public java.util.List<Pin> hudPins = new java.util.ArrayList<>();
     /** Chat message when a row of a shared list is done */
     public boolean chatOnSharedDone = false;
     /** Players whose lists and invites are ignored */
@@ -92,6 +117,10 @@ public final class Settings {
         if (hudPos == null) hudPos = HudPos.BOTTOM_RIGHT;
         if (addModifier == null) addModifier = "ALT";
         if (blocked == null) blocked = new java.util.ArrayList<>();
+        if (hudSource == null) hudSource = HudSource.CURRENT;
+        if (hudPins == null) hudPins = new java.util.ArrayList<>();
+        hudPins.removeIf(p -> p == null || p.id == null);
+        for (Pin p : hudPins) p.maxRows = Math.max(1, Math.min(20, p.maxRows));
         maxVisibleRows = Math.max(3, Math.min(40, maxVisibleRows));
         panelWidth = Math.max(120, Math.min(320, panelWidth));
         hudMaxRows = Math.max(1, Math.min(20, hudMaxRows));
@@ -102,6 +131,11 @@ public final class Settings {
 
     private static float frac(float v, float def) {
         return Float.isNaN(v) ? def : Math.max(0f, Math.min(1f, v));
+    }
+
+    public Pin pin(String id) {
+        for (Pin p : hudPins) if (p.id.equals(id)) return p;
+        return null;
     }
 
     public boolean isBlocked(String name) {
