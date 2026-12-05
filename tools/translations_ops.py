@@ -174,8 +174,8 @@ ROWS = [
      "%1$s ligne(s) remise(s) à faire dans %2$s", "%1$s fila(s) marcada(s) como pendientes en %2$s", "%1$s linha(s) marcada(s) como pendentes em %2$s"),
 
     # ---- OP commands: notices (target players)
-    ("op.notice.added", "An admin added %1$s row(s) to your %2$s", "管理者が %2$s に %1$s 行を追加しました", "管理员向你的 %2$s 添加了 %1$s 行",
-     "管理員向你的 %2$s 新增了 %1$s 列", "관리자가 %2$s에 %1$s줄을 추가했습니다", "Администратор добавил строк: %1$s (%2$s)",
+    ("op.notice.added", "An admin added %1$s row(s) to %2$s", "管理者が %2$s に %1$s 行を追加しました", "管理员向 %2$s 添加了 %1$s 行",
+     "管理員向 %2$s 新增了 %1$s 列", "관리자가 %2$s에 %1$s줄을 추가했습니다", "Администратор добавил строк: %1$s (%2$s)",
      "Ein Admin hat %1$s Zeile(n) zu %2$s hinzugefügt", "Un admin a ajouté %1$s ligne(s) à %2$s", "Un admin añadió %1$s fila(s) a %2$s",
      "Um admin adicionou %1$s linha(s) a %2$s"),
     ("op.notice.removed", "An admin removed %1$s row(s) from %2$s", "管理者が %2$s から %1$s 行を削除しました", "管理员从 %2$s 删除了 %1$s 行",

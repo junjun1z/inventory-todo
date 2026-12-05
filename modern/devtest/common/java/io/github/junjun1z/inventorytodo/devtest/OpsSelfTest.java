@@ -1,0 +1,453 @@
+package io.github.junjun1z.inventorytodo.devtest;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.junjun1z.inventorytodo.core.Core;
+import io.github.junjun1z.inventorytodo.core.Log;
+import io.github.junjun1z.inventorytodo.core.Mc;
+import io.github.junjun1z.inventorytodo.core.Settings;
+import io.github.junjun1z.inventorytodo.core.TodoEntry;
+import io.github.junjun1z.inventorytodo.core.TodoPanel;
+import io.github.junjun1z.inventorytodo.core.TodoStore;
+import io.github.junjun1z.inventorytodo.share.Commands;
+import io.github.junjun1z.inventorytodo.share.Rules;
+import io.github.junjun1z.inventorytodo.share.ShareClient;
+import io.github.junjun1z.inventorytodo.share.ShareServer;
+
+/**
+ * In-game test of the 1.4 commands (development builds only, flag "ops"): singleplayer world, the integrated server
+ * runs the OP commands (console and command blocks), the client runs the player commands. Writes
+ * selftest_result.txt and quits.
+ */
+public final class OpsSelfTest {
+
+    private interface Step {
+
+        boolean run() throws Exception;
+    }
+
+    private final DevPlatform dev;
+    private final List<String> log = new ArrayList<>();
+    private final List<String> names = new ArrayList<>();
+    private final List<Step> steps = new ArrayList<>();
+    private final List<Integer> waits = new ArrayList<>();
+    private int idx, wait, stepTicks, fails, waited, menuTicks;
+    private Object screen;
+    private final int[] ver;
+
+    OpsSelfTest(DevPlatform dev) {
+        this.dev = dev;
+        String[] p = dev.versionName()
+            .replaceAll("[^0-9.].*", "")
+            .split("\\.");
+        ver = new int[] { p.length > 0 ? num(p[0]) : 0, p.length > 1 ? num(p[1]) : 0, p.length > 2 ? num(p[2]) : 0 };
+        build();
+    }
+
+    private static int num(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** Minecraft version is at least a.b.c (26.x counts as newer than 1.x) */
+    private boolean atLeast(int a, int b, int c) {
+        int[] v = ver;
+        if (v[0] != a) return v[0] > a;
+        if (v[1] != b) return v[1] > b;
+        return v[2] >= c;
+    }
+
+    private static Mc mc() {
+        return Core.mc();
+    }
+
+    private static TodoStore store() {
+        return Core.store();
+    }
+
+    private static ShareClient sc() {
+        return ShareClient.INSTANCE;
+    }
+
+    private void check(String name, boolean ok, Object detail) {
+        String s = (ok ? "[OK]   " : "[FAIL] ") + name + (detail == null ? "" : "  -> " + detail);
+        log.add(s);
+        Log.info("OPSTEST " + s);
+        if (!ok) fails++;
+    }
+
+    private void info(String s) {
+        log.add("[INFO] " + s);
+        Log.info("OPSTEST [INFO] " + s);
+    }
+
+    private void add(String name, int waitAfter, Step s) {
+        names.add(name);
+        steps.add(s);
+        waits.add(waitAfter);
+    }
+
+    public void tick() {
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (idx >= steps.size()) {
+            finish();
+            return;
+        }
+        screen = dev.screen();
+        try {
+            if (steps.get(idx)
+                .run()) {
+                wait = waits.get(idx);
+                idx++;
+                stepTicks = 0;
+            } else if (++stepTicks > 20 * 30) {
+                check("step '" + names.get(idx) + "' timed out", false, null);
+                idx++;
+                stepTicks = 0;
+            }
+        } catch (Throwable t) {
+            check("exception in step '" + names.get(idx) + "'", false, t);
+            Log.error("OPSTEST exception", t);
+            idx++;
+        }
+    }
+
+    private static Field field(Class<?> c, String name) throws Exception {
+        Field f = c.getDeclaredField(name);
+        f.setAccessible(true);
+        return f;
+    }
+
+    private static Object pf(String name) throws Exception {
+        return field(TodoPanel.class, name).get(TodoPanel.INSTANCE);
+    }
+
+    private boolean openInventory() {
+        if (!mc().isContainerScreen(screen)) {
+            dev.openInventory();
+            return false;
+        }
+        return true;
+    }
+
+    /** Console command at the player's position (relative coordinates) */
+    private void at(String cmd) {
+        if (atLeast(1, 13, 0)) dev.serverCommand("execute as @p at @p run " + cmd);
+        else dev.serverCommand("execute @p ~ ~ ~ " + cmd);
+    }
+
+    private String named(String text) {
+        if (atLeast(1, 21, 5)) return "minecraft:paper[custom_name=\"" + text + "\"]";
+        if (atLeast(1, 20, 5)) return "minecraft:paper[custom_name='\"" + text + "\"']";
+        return "minecraft:paper{display:{Name:'\"" + text + "\"'}}";
+    }
+
+    /** Puts a stack into slot i of the container at ~dx ~ ~ */
+    private void slot(int dx, int i, String item, int count) {
+        if (atLeast(1, 17, 0)) at("item replace block ~" + dx + " ~ ~ container." + i + " with " + item + " " + count);
+        else if (atLeast(1, 13, 0)) at("replaceitem block ~" + dx + " ~ ~ container." + i + " " + item + " " + count);
+        else {
+            // 1.12: replaceitem block <pos> slot.container.<i> <item> [count] [meta] [nbt]
+            int b = item.indexOf('{');
+            String id = b < 0 ? item : item.substring(0, b), nbt = b < 0 ? "" : " 0 " + item.substring(b).replace("'\"", "\"").replace("\"'", "\"");
+            at("replaceitem block ~" + dx + " ~ ~ slot.container." + i + " " + id + " " + count + nbt);
+        }
+    }
+
+    private TodoEntry row(String text) {
+        for (TodoEntry e : store().personal) if (text.equals(e.text) || (e.item != null && text.equals(mc().registryId(e.item)))) return e;
+        return null;
+    }
+
+    private List<String> rows() {
+        List<String> out = new ArrayList<>();
+        for (TodoEntry e : store().entries)
+            out.add((e.item != null ? mc().registryId(e.item) + "x" + e.target : e.text) + (e.op ? "(op)" : ""));
+        return out;
+    }
+
+    private void build() {
+        add("wait for the world", 40, () -> {
+            if (!dev.inWorld()) {
+                if (++waited % 100 == 1) Log.info("OPSTEST waiting for world, screen=" + screen);
+                if (screen != null && ++menuTicks == 100) dev.loadWorld("invtodo_share");
+                return false;
+            }
+            if (screen != null && ++waited < 200) {
+                dev.closeScreen();
+                return false;
+            }
+            return true;
+        });
+        add("setup", 40, () -> {
+            info("version=" + dev.versionName() + " player=" + mc().playerName());
+            Settings cfg = Core.settings();
+            cfg.mode = Settings.Mode.FOLLOW;
+            cfg.minimized = false;
+            cfg.hudEnabled = false;
+            cfg.scope = Settings.Scope.WORLD;
+            cfg.panelWidth = 160;
+            cfg.save();
+            store().ensureLoaded();
+            store().showPersonal();
+            store().personal.clear();
+            store().savePersonal();
+            dev.prepareShowcase();
+            dev.serverCommand("gamemode survival @a");
+            dev.clearInventory();
+            // settings back to the defaults (an earlier run may have changed them)
+            for (String s : new String[] { "requireMod false", "playersCanEdit true", "playersCanDeleteOpRows false", "playersCanEditOpRows false",
+                "opRowsManualDone false", "deleteDoneOpRows true", "autoRemoveDoneOpRows false", "allowSendRows true", "sharedLists true",
+                "maxChestRows 30" }) dev.serverCommand("invtodo opconfig " + s);
+            return true;
+        });
+        add("server mod", 20, () -> {
+            if (!sc().hasServerMod() || sc().serverConfig() == null) return false;
+            check("server has the mod (1.4 hello)", true, null);
+            info("client is OP: " + sc().isOp());
+            for (ShareClient.SharedList l : sc().lists()) dev.serverCommand("invtodo opshare disband \"" + l.name + "\"");
+            return true;
+        });
+
+        // ---- player commands
+        add("player: add item / text", 10, () -> {
+            Commands.run("add item minecraft:diamond 5");
+            Commands.run("add text \"Kill the dragon\"");
+            TodoEntry d = row("minecraft:diamond");
+            check("add item -> personal row with goal 5", d != null && d.target == 5 && !d.op, rows());
+            check("add text -> text row", row("Kill the dragon") != null, rows());
+            return true;
+        });
+        add("player: remove / clear", 10, () -> {
+            Commands.run("remove item minecraft:diamond");
+            check("remove item", row("minecraft:diamond") == null && row("Kill the dragon") != null, rows());
+            Commands.run("clear");
+            check("clear", store().personal.isEmpty(), rows());
+            return true;
+        });
+
+        // ---- OP commands from the console
+        add("console: opadd item", 40, () -> {
+            dev.serverCommand("invtodo opadd @a item minecraft:gold_ingot 3");
+            dev.serverCommand("invtodo opadd @a text \"Defeat the boss\" once");
+            dev.serverCommand("invtodo opadd @a text \"Defeat the boss\" once");
+            return true;
+        });
+        add("console: rows arrive", 10, () -> {
+            TodoEntry g = row("minecraft:gold_ingot"), t = row("Defeat the boss");
+            if ((g == null || t == null) && stepTicks < 100) return false;
+            check("opadd item arrives as an OP row", g != null && g.op && g.target == 3, rows());
+            check("once: only one text row", t != null && t.op && countText("Defeat the boss") == 1, rows());
+            check("OP row is locked (cannot delete, edit or tick)", g != null && Rules.locked(g) && !Rules.canDelete(g) && !Rules.canEdit(g) && !Rules
+                .canTick(g), null);
+            check("player text row stays editable", Rules.canAdd() && Rules.canReorder(), null);
+            return true;
+        });
+        add("screenshot: locked rows", 10, () -> {
+            if (!openInventory()) return false;
+            store().personal.add(TodoEntry.note("My own note"));
+            store().savePersonal();
+            return true;
+        });
+        add("screenshot: locked rows (2)", 10, () -> {
+            dev.screenshot("ops_locked");
+            dev.closeScreen();
+            return true;
+        });
+        add("console: opdone text", 40, () -> {
+            dev.serverCommand("invtodo opdone @a text \"Defeat the boss\"");
+            return true;
+        });
+        add("opdone arrives", 10, () -> {
+            TodoEntry t = row("Defeat the boss");
+            if ((t == null || !t.isDone()) && stepTicks < 100) return false;
+            check("opdone -> row done", t != null && t.isDone(), rows());
+            check("deleteDoneOpRows: done OP row can be deleted", t != null && Rules.canDelete(t), null);
+            return true;
+        });
+        add("auto remove done OP rows", 60, () -> {
+            dev.serverCommand("invtodo opconfig autoRemoveDoneOpRows true");
+            dev.give("minecraft:gold_ingot", 3);
+            return true;
+        });
+        add("auto removed", 10, () -> {
+            if ((row("Defeat the boss") != null || row("minecraft:gold_ingot") != null) && stepTicks < 200) return false;
+            check("autoRemoveDoneOpRows: done OP rows disappear (opdone + items held)", row("Defeat the boss") == null && row(
+                "minecraft:gold_ingot") == null, rows());
+            dev.serverCommand("invtodo opconfig autoRemoveDoneOpRows false");
+            dev.serverCommand("invtodo opclear @a silent");
+            return true;
+        });
+
+        // ---- chests
+        add("chest: place", 20, () -> {
+            if (store().personal.size() > 0 && stepTicks < 60) return false;
+            check("opclear", store().personal.isEmpty(), rows());
+            dev.clearInventory();
+            at("setblock ~2 ~ ~ minecraft:air");
+            at("setblock ~2 ~ ~ minecraft:chest");
+            return true;
+        });
+        add("chest: fill", 20, () -> {
+            slot(2, 0, "minecraft:diamond", 3);
+            slot(2, 1, named("Find the cave"), 1);
+            slot(2, 2, "minecraft:diamond", 4);
+            slot(2, 3, "minecraft:torch", 16);
+            return true;
+        });
+        add("chest: opadd chest", 40, () -> {
+            at("invtodo opadd @p chest ~2 ~ ~");
+            return true;
+        });
+        add("chest: rows", 10, () -> {
+            if (store().personal.size() < 3 && stepTicks < 100) return false;
+            check("opadd chest: merged items + named paper as text", rows().equals(java.util.Arrays.asList("minecraft:diamondx7(op)", "Find the cave(op)",
+                "minecraft:torchx16(op)")), rows());
+            at("invtodo opadd @p chest ~2 ~ ~ once");
+            return true;
+        });
+        add("chest: once + opremove chest", 40, () -> {
+            check("chest once: nothing new", store().personal.size() == 3, rows());
+            at("invtodo opremove @p chest ~2 ~ ~");
+            return true;
+        });
+        add("chest: removed", 10, () -> {
+            if (!store().personal.isEmpty() && stepTicks < 100) return false;
+            check("opremove chest = exact inverse", store().personal.isEmpty(), rows());
+            // look at the chest for the player command
+            if (atLeast(1, 13, 0)) dev.serverCommand("execute as @p at @p align xyz run tp @s ~0.5 ~ ~0.5 -90 35");
+            else at("tp @p ~ ~ ~ -90 35");
+            return true;
+        });
+        add("chest: player add chest", 40, () -> {
+            int[] b = mc().lookedAtBlock();
+            info("looking at " + (b == null ? "nothing" : b[0] + " " + b[1] + " " + b[2]));
+            Commands.run("add chest");
+            return true;
+        });
+        add("chest: player rows", 10, () -> {
+            if (store().personal.size() < 3 && stepTicks < 100) return false;
+            if (store().personal.size() < 3) info("chat: " + sc().devChat);
+            check("player add chest (server reads the looked-at chest): not OP rows", rows().equals(java.util.Arrays.asList("minecraft:diamondx7",
+                "Find the cave", "minecraft:torchx16")), rows());
+            Commands.run("clear");
+            at("setblock ~2 ~ ~ minecraft:air");
+            return true;
+        });
+
+        // ---- command block
+        add("command block", 60, () -> {
+            String cb = "invtodo opadd @p text CB_row";
+            if (atLeast(1, 13, 0)) {
+                at("setblock ~3 ~ ~ minecraft:command_block{Command:\"" + cb + "\"}");
+                at("setblock ~3 ~1 ~ minecraft:redstone_block");
+            } else {
+                at("setblock ~3 ~ ~ minecraft:command_block 0 replace {Command:\"" + cb + "\"}");
+                at("setblock ~3 ~1 ~ minecraft:redstone_block");
+            }
+            return true;
+        });
+        add("command block: row", 10, () -> {
+            if (row("CB_row") == null && stepTicks < 100) return false;
+            check("command block runs /invtodo opadd", row("CB_row") != null && row("CB_row").op, rows());
+            at("setblock ~3 ~1 ~ minecraft:air");
+            at("setblock ~3 ~ ~ minecraft:air");
+            dev.serverCommand("invtodo opclear @a silent");
+            return true;
+        });
+
+        // ---- shared list per player
+        add("createfor", 60, () -> {
+            dev.serverCommand("invtodo opshare createfor @a Quest-");
+            return true;
+        });
+        add("createfor: switched", 10, () -> {
+            ShareClient.SharedList l = sc().active();
+            if ((l == null || !l.name.startsWith("Quest-")) && stepTicks < 100) return false;
+            check("createfor: the player's own list is shown", l != null && l.name.equals("Quest-" + mc().playerName()), l == null ? null : l.name);
+            check("server-managed list", l != null && l.managed, null);
+            dev.serverCommand("invtodo opadd @a item minecraft:emerald 2");
+            return true;
+        });
+        add("createfor: row", 10, () -> {
+            ShareClient.SharedList l = sc().active();
+            boolean has = false;
+            if (l != null) for (TodoEntry e : l.rows) if (e.item != null && "minecraft:emerald".equals(mc().registryId(e.item)) && e.op) has = true;
+            if (!has && stepTicks < 100) return false;
+            check("player target -> their createfor list", has, rows());
+            return true;
+        });
+        add("createfor: screenshot", 10, () -> {
+            if (!openInventory()) return false;
+            dev.screenshot("ops_createfor");
+            dev.closeScreen();
+            return true;
+        });
+
+        // ---- server settings page
+        add("opconfig page", 20, () -> {
+            if (!sc().isOp()) {
+                info("client is not OP: settings page skipped");
+                return true;
+            }
+            Commands.run("opconfig");
+            return true;
+        });
+        add("opconfig page: shown", 20, () -> {
+            if (!sc().isOp()) return true;
+            if (!mc().isContainerScreen(screen) && stepTicks < 100) return false;
+            check("opconfig opens the server settings page", Boolean.TRUE.equals(pf("serverPage")) && Boolean.TRUE.equals(pf("settingsOpen")), null);
+            dev.screenshot("ops_settings");
+            Method m = TodoPanel.class.getDeclaredMethod("clickServerSetting", int.class, int.class);
+            m.setAccessible(true);
+            m.invoke(TodoPanel.INSTANCE, 2, 0); // playersCanDeleteOpRows
+            return true;
+        });
+        add("opconfig page: changed", 10, () -> {
+            if (!sc().isOp()) return true;
+            ShareServer.Config c = sc().serverConfig();
+            if (!c.playersCanDeleteOpRows && stepTicks < 100) return false;
+            check("settings page click changes the server setting", c.playersCanDeleteOpRows, null);
+            dev.serverCommand("invtodo opconfig playersCanDeleteOpRows false");
+            dev.closeScreen();
+            return true;
+        });
+        add("cleanup", 40, () -> {
+            for (ShareClient.SharedList l : sc().lists()) dev.serverCommand("invtodo opshare disband \"" + l.name + "\"");
+            dev.serverCommand("invtodo opclear @a silent");
+            return true;
+        });
+    }
+
+    private int countText(String text) {
+        int n = 0;
+        for (TodoEntry e : store().personal) if (text.equals(e.text) && e.item == null) n++;
+        return n;
+    }
+
+    private void finish() {
+        Core.devTick = null;
+        try {
+            List<String> out = new ArrayList<>(log);
+            out.add(0, fails == 0 ? "ALL PASSED (ops)" : "FAILED: " + fails + " (ops)");
+            Files.write(dev.gameDir()
+                .resolve("selftest_result.txt"), out, StandardCharsets.UTF_8);
+            Files.deleteIfExists(mc().configDir()
+                .resolve("selftest.flag"));
+        } catch (Exception e) {
+            Log.error("OPSTEST could not write results", e);
+        }
+        dev.stop();
+    }
+}

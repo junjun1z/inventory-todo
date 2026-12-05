@@ -272,7 +272,7 @@
   "inventorytodo.op.ok.cleared_done": "Removed %1$s finished row(s) from %2$s",
   "inventorytodo.op.ok.done": "Marked %1$s row(s) done in %2$s",
   "inventorytodo.op.ok.undone": "Marked %1$s row(s) not done in %2$s",
-  "inventorytodo.op.notice.added": "An admin added %1$s row(s) to your %2$s",
+  "inventorytodo.op.notice.added": "An admin added %1$s row(s) to %2$s",
   "inventorytodo.op.notice.removed": "An admin removed %1$s row(s) from %2$s",
   "inventorytodo.op.notice.cleared": "An admin cleared %2$s",
   "inventorytodo.op.notice.cleared_done": "An admin removed the finished rows from %2$s",

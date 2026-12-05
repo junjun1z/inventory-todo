@@ -272,7 +272,7 @@
   "inventorytodo.op.ok.cleared_done": "已从 %2$s 删除 %1$s 个已完成的行",
   "inventorytodo.op.ok.done": "已将 %2$s 中的 %1$s 行标为完成",
   "inventorytodo.op.ok.undone": "已将 %2$s 中的 %1$s 行标为未完成",
-  "inventorytodo.op.notice.added": "管理员向你的 %2$s 添加了 %1$s 行",
+  "inventorytodo.op.notice.added": "管理员向 %2$s 添加了 %1$s 行",
   "inventorytodo.op.notice.removed": "管理员从 %2$s 删除了 %1$s 行",
   "inventorytodo.op.notice.cleared": "管理员清空了 %2$s",
   "inventorytodo.op.notice.cleared_done": "管理员删除了 %2$s 中已完成的行",

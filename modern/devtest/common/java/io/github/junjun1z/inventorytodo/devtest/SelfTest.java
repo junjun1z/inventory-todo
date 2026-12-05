@@ -53,6 +53,12 @@ public final class SelfTest {
             Log.info("GIF scene armed");
             return;
         }
+        if (flag.trim().equals("ops")) {
+            OpsSelfTest ot = new OpsSelfTest(dev);
+            Core.devTick = ot::tick;
+            Log.info("OPS SELFTEST armed");
+            return;
+        }
         if (flag.contains("share")) {
             ShareSelfTest st = new ShareSelfTest(dev, flag.trim());
             Core.devTick = st::tick;
