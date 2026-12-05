@@ -6,19 +6,19 @@ description: Frequently asked questions about Inventory ToDo. Server install, mo
 
 ## Do I need to install it on the server?
 
-No. It only adds [shared lists](/guide/sharing#shared-lists) when it is on the server. Everything else, including [sending rows](/guide/sharing#send-rows-to-a-player) to other players and copying lists, works without it.
+No. On the server it adds [shared lists](/guide/sharing#shared-lists) and the [OP / command-block commands](/guide/admins). Everything else, including [sending rows](/guide/sharing#send-rows-to-a-player) to other players and copying lists, works without it.
 
 ## Can I join servers with it, or let players without it join my server?
 
-Yes, both. Players with the mod can join servers without it, and players without the mod can join servers that have it.
+Yes, both. Players with the mod can join servers without it, and players without the mod can join servers that have it (unless the server turns on `requireMod`).
 
 ## Can I use it in my modpack?
 
-Yes. It is MIT licensed: include it in any modpack, public or private, no permission needed. Client-only is fine; add it to the server pack too if you want shared lists.
+Yes. It is MIT licensed: include it in any modpack, public or private, no permission needed. Client-only is fine; add it to the server pack too if you want shared lists or the OP commands.
 
 ## Will it conflict with my other mods?
 
-It is designed to work with any mod setup: it only draws on top of inventory screens and does not change game logic, items or recipes. On a server it only stores shared lists. If you find a conflict, please [open an issue](https://github.com/junjun1z/inventory-todo/issues).
+It is designed to work with any mod setup: it only draws on top of inventory screens and does not change game logic, items or recipes. On a server it only stores shared lists and its own settings. If you find a conflict, please [open an issue](https://github.com/junjun1z/inventory-todo/issues).
 
 ## Where is my list saved?
 

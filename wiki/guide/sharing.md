@@ -121,7 +121,7 @@ By default nobody gets a chat message when a shared row is done. Turn on **Chat 
 
 ### Limits
 
-The server decides how many shared lists each player can be in (default 10) and how many rows a list can have (default 200). See [Server config](/reference/server-config).
+The server decides how many shared lists each player can be in (default 10) and how many rows a list can have (default 200). See [Server settings](/reference/server-config). Server admins can also create lists for players; see [For server admins & map makers](/guide/admins).
 
 ## Version compatibility
 

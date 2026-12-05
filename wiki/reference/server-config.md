@@ -1,33 +1,65 @@
 ---
-description: Inventory ToDo server settings in config/inventorytodo/server.json. Turn shared lists on or off and limit lists per player and rows per list.
+description: Inventory ToDo server settings. Change them in game with /invtodo opconfig or in config/inventorytodo/server.json; per-world values in <world>/data/inventorytodo/settings.json.
 ---
 
-# Server config
+# Server settings
 
-The mod is optional on servers; it only adds [shared lists](/guide/sharing#shared-lists). When it is installed, it creates `config/inventorytodo/server.json` on the first start:
+The mod is optional on servers. When it is installed, it adds [shared lists](/guide/sharing#shared-lists), the [OP commands](/reference/commands#op-commands) and the settings below.
 
-```json
-{
-  "enabled": true,
-  "maxListsPerPlayer": 10,
-  "maxRowsPerList": 200
-}
+## Changing settings
+
+**In game (OP):** run `/invtodo opconfig`, or click "Server settings (OP)..." at the bottom of the panel settings. The panel shows the server settings page: click a value to change it. Changes apply to all players at once, no restart needed.
+
+![The server settings page in the panel](/images/ops-settings.webp)
+
+**With a command** (OPs, console, command blocks):
+
+```
+/invtodo opconfig                          shows all settings (page for players with the mod)
+/invtodo opconfig playersCanEdit           shows one setting
+/invtodo opconfig playersCanEdit false     changes it
 ```
 
-| Key | Default | Range | Meaning |
-|---|---|---|---|
-| `enabled` | `true` | `true` / `false` | Turns shared lists on or off. When off, players see "Shared lists are turned off on this server" |
-| `maxListsPerPlayer` | `10` | 1–1000 | How many shared lists one player can be in |
-| `maxRowsPerList` | `200` | 1–10000 | Maximum rows in one shared list |
+On 1.7.10 `/invtodo opconfig` lists the settings in chat with buttons instead of a page.
 
-Restart the server after editing the file.
+**In files:**
 
-## Where shared lists are stored
+| File | Meaning |
+|---|---|
+| `config/inventorytodo/server.json` | Defaults for every world on this server. Edit while the server is stopped |
+| `<world>/data/inventorytodo/settings.json` | Values changed with `opconfig`. They override `server.json` and travel with the world, so a **map** keeps its settings when you share it |
 
-Shared lists are saved in the world: `<world>/data/inventorytodo/`. They move with the world folder and are included in world backups. In singleplayer and on LAN the integrated server uses the same folder in your save.
+Only the settings you change in game are written to the world file; everything else still comes from `server.json`.
+
+## All settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `requireMod` | `false` | Players without Inventory ToDo are kicked 15 seconds after joining, with a message that tells them to install it |
+| `playersCanEdit` | `true` | `false`: personal lists are read-only. Players can't add, delete, edit, reorder or import rows; text rows can still be ticked. Good for maps where the list is the quest log |
+| `playersCanDeleteOpRows` | `false` | Players may delete rows added by OP commands |
+| `playersCanEditOpRows` | `false` | Players may change the text and goal of rows added by OP commands |
+| `opRowsManualDone` | `false` | Players may tick rows added by OP commands by hand. When off, admin item rows finish only by holding the items, admin text rows only by `/invtodo opdone` |
+| `deleteDoneOpRows` | `true` | Finished admin rows can always be deleted (even when the settings above say no) |
+| `autoRemoveDoneOpRows` | `false` | Finished admin rows disappear by themselves |
+| `allowSendRows` | `true` | Players may send rows to each other in chat |
+| `sharedLists` | `true` | Shared lists can be used on this server (OP commands still work) |
+| `maxListsPerPlayer` | `10` | How many shared lists one player can be in (1–1000). OP commands ignore it |
+| `maxRowsPerList` | `200` | How many rows a shared list can have (1–10000). OP commands ignore it |
+| `maxChestRows` | `30` | Most rows one container may give after merging (1–1000). If a container has more, nothing is added |
+
+`server.json` from 1.3 used `"enabled"` for shared lists; it is still read and means the same as `sharedLists`.
+
+## Admin rows
+
+Rows added with `/invtodo opadd` are **admin rows**. They show a small lock in the panel and follow the `...OpRows` settings above. With the defaults, a player can't remove a quest you gave them, but can clean it up once it is finished. Rows players add themselves are never affected by these settings (except `playersCanEdit`).
+
+## Where data is stored
+
+Shared lists and the world settings are saved in the world: `<world>/data/inventorytodo/`. They move with the world folder and are included in world backups. In singleplayer and on LAN the integrated server uses the same folder in your save.
 
 ## Things the server does not need
 
 - Sending rows to a player and copying lists work without the mod on the server.
-- Players without the mod can join a server that has it.
-- The server never needs a client-side mod list or permission setup. The `/invtodo` command runs on each player's client.
+- Players without the mod can join a server that has it (unless you turn on `requireMod`).
+- No permission plugin is needed: the OP commands use the normal operator level 2, and player commands run on each player's client.

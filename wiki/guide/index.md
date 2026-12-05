@@ -18,6 +18,7 @@ Inventory ToDo puts a small to-do list next to every inventory screen: your own 
 - **HUD.** Your unfinished rows on screen while you play. See [HUD](./hud).
 - **Stays out of your way.** Follow the inventory, pin to the left edge, or drag anywhere; minimize it to an icon. See [Panel position & minimize](./positions).
 - **Sharing** <Badge type="tip" text="1.3.0+" />. Send rows to another player, copy and paste lists, or keep a shared list with your team. See [Sharing](./sharing).
+- **For servers and maps** <Badge type="tip" text="1.4.0+" />. OPs and command blocks can add quests to players' lists and tick them. See [For server admins & map makers](./admins).
 - **Per-world or global lists**, **key bindings**, exact item matching (metadata / NBT) and **10 languages**.
 
 ## Works with anything

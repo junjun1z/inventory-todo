@@ -29,9 +29,9 @@ Mixed setups are fine:
 |---|---|---|
 | without the mod | with the mod | Everything except shared lists |
 | with the mod | with the mod | Everything, including shared lists |
-| with the mod | without the mod | The player can join and play normally (no panel, of course) |
+| with the mod | without the mod | The player can join and play normally (no panel, of course), unless the server turns on `requireMod` |
 
-Server settings are in `config/inventorytodo/server.json`. See [Server config](/reference/server-config).
+Server settings can be changed in game with `/invtodo opconfig` or in `config/inventorytodo/server.json`. See [Server settings](/reference/server-config) and [For server admins & map makers](/guide/admins).
 
 ## Modpacks
 

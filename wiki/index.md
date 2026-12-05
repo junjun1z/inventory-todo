@@ -40,6 +40,9 @@ features:
   - title: Share with friends
     details: "1.3.0+: send rows to a player on any server, copy and paste lists, or keep a shared team list when the server has the mod."
     link: /guide/sharing
+  - title: For admins & map makers
+    details: "1.4.0+: OPs and command blocks write quests into players' lists, from text, items or a whole chest, and tick them when the boss dies."
+    link: /guide/admins
 ---
 
 <div class="vp-doc" style="max-width: 960px; margin: 48px auto 0; padding: 0 24px;">
@@ -54,13 +57,14 @@ features:
 |---|---|
 | Install it | [Installation](/guide/getting-started), [Supported versions](/reference/versions) |
 | Learn the basics | [The panel](/guide/panel), [Adding items](/guide/adding-items), [Goals and counting](/guide/goals) |
-| Play with friends | [Sharing](/guide/sharing), [Commands](/reference/commands), [Server config](/reference/server-config) |
+| Play with friends | [Sharing](/guide/sharing), [Commands](/reference/commands) |
+| Run a server or make a map | [For server admins & map makers](/guide/admins), [Server settings](/reference/server-config) |
 | Change how it looks | [Settings & key bindings](/reference/settings), [Panel position & minimize](/guide/positions), [HUD](/guide/hud) |
 
 **Download:** [Modrinth](https://modrinth.com/mod/inventory-todo) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/inventory-todo) · [Source code](https://github.com/junjun1z/inventory-todo)
 
 ::: tip Version note
-This wiki describes **Inventory ToDo 1.3.0**. Sections marked <Badge type="tip" text="1.3.0+" /> are new in 1.3.0.
+This wiki describes **Inventory ToDo 1.4.0**. Sections marked <Badge type="tip" text="1.4.0+" /> or <Badge type="tip" text="1.3.0+" /> are new in that version.
 :::
 
 </div>

@@ -39,9 +39,17 @@ public final class OpsSelfTest {
     private int idx, wait, stepTicks, fails, waited, menuTicks;
     private Object screen;
     private final int[] ver;
+    /** "ops-mp": dedicated server, commands are sent from chat (the player must be OP) */
+    private final boolean mp;
+    private final java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+    private int spam;
 
-    OpsSelfTest(DevPlatform dev) {
+    private final boolean shots;
+
+    OpsSelfTest(DevPlatform dev, boolean mp, boolean shots) {
         this.dev = dev;
+        this.mp = mp;
+        this.shots = shots;
         String[] p = dev.versionName()
             .replaceAll("[^0-9.].*", "")
             .split("\\.");
@@ -95,7 +103,21 @@ public final class OpsSelfTest {
         waits.add(waitAfter);
     }
 
+    /** Server command: console in singleplayer, chat command on a server (paced below the spam kick) */
+    private void srv(String cmd) {
+        if (mp) queue.add(cmd);
+        else dev.serverCommand(cmd);
+    }
+
     public void tick() {
+        if (spam > 0) spam--;
+        if (!queue.isEmpty()) {
+            if (spam + 20 < 160) {
+                mc().sendCommand(queue.poll());
+                spam += 20;
+            }
+            return;
+        }
         if (wait > 0) {
             wait--;
             return;
@@ -111,7 +133,7 @@ public final class OpsSelfTest {
                 wait = waits.get(idx);
                 idx++;
                 stepTicks = 0;
-            } else if (++stepTicks > 20 * 30) {
+            } else if (++stepTicks > 20 * (idx == 0 ? 120 : 30)) {
                 check("step '" + names.get(idx) + "' timed out", false, null);
                 idx++;
                 stepTicks = 0;
@@ -143,8 +165,8 @@ public final class OpsSelfTest {
 
     /** Console command at the player's position (relative coordinates) */
     private void at(String cmd) {
-        if (atLeast(1, 13, 0)) dev.serverCommand("execute as @p at @p run " + cmd);
-        else dev.serverCommand("execute @p ~ ~ ~ " + cmd);
+        if (atLeast(1, 13, 0)) srv("execute as @p at @p run " + cmd);
+        else srv("execute @p ~ ~ ~ " + cmd);
     }
 
     private String named(String text) {
@@ -165,6 +187,16 @@ public final class OpsSelfTest {
         }
     }
 
+    /** Right-click on the block under the crosshair (Minecraft.startUseItem, 26.x names) */
+    private static void use() throws Exception {
+        Class<?> c = Class.forName("net.minecraft.client.Minecraft");
+        Object m = c.getMethod("getInstance")
+            .invoke(null);
+        Method u = c.getDeclaredMethod("startUseItem");
+        u.setAccessible(true);
+        u.invoke(m);
+    }
+
     private TodoEntry row(String text) {
         for (TodoEntry e : store().personal) if (text.equals(e.text) || (e.item != null && text.equals(mc().registryId(e.item)))) return e;
         return null;
@@ -181,7 +213,7 @@ public final class OpsSelfTest {
         add("wait for the world", 40, () -> {
             if (!dev.inWorld()) {
                 if (++waited % 100 == 1) Log.info("OPSTEST waiting for world, screen=" + screen);
-                if (screen != null && ++menuTicks == 100) dev.loadWorld("invtodo_share");
+                if (!mp && screen != null && ++menuTicks == 100) dev.loadWorld("invtodo_share");
                 return false;
             }
             if (screen != null && ++waited < 200) {
@@ -203,20 +235,20 @@ public final class OpsSelfTest {
             store().showPersonal();
             store().personal.clear();
             store().savePersonal();
-            dev.prepareShowcase();
-            dev.serverCommand("gamemode survival @a");
-            dev.clearInventory();
+            if (!mp) dev.prepareShowcase();
+            srv("gamemode survival @a");
+            srv("clear @p");
             // settings back to the defaults (an earlier run may have changed them)
             for (String s : new String[] { "requireMod false", "playersCanEdit true", "playersCanDeleteOpRows false", "playersCanEditOpRows false",
                 "opRowsManualDone false", "deleteDoneOpRows true", "autoRemoveDoneOpRows false", "allowSendRows true", "sharedLists true",
-                "maxChestRows 30" }) dev.serverCommand("invtodo opconfig " + s);
+                "maxChestRows 30" }) srv("invtodo opconfig " + s);
             return true;
         });
         add("server mod", 20, () -> {
             if (!sc().hasServerMod() || sc().serverConfig() == null) return false;
             check("server has the mod (1.4 hello)", true, null);
             info("client is OP: " + sc().isOp());
-            for (ShareClient.SharedList l : sc().lists()) dev.serverCommand("invtodo opshare disband \"" + l.name + "\"");
+            for (ShareClient.SharedList l : sc().lists()) srv("invtodo opshare disband \"" + l.name + "\"");
             return true;
         });
 
@@ -239,9 +271,9 @@ public final class OpsSelfTest {
 
         // ---- OP commands from the console
         add("console: opadd item", 40, () -> {
-            dev.serverCommand("invtodo opadd @a item minecraft:gold_ingot 3");
-            dev.serverCommand("invtodo opadd @a text \"Defeat the boss\" once");
-            dev.serverCommand("invtodo opadd @a text \"Defeat the boss\" once");
+            srv("invtodo opadd @a item minecraft:gold_ingot 3");
+            srv("invtodo opadd @a text \"Defeat the boss\" once");
+            srv("invtodo opadd @a text \"Defeat the boss\" once");
             return true;
         });
         add("console: rows arrive", 10, () -> {
@@ -266,7 +298,7 @@ public final class OpsSelfTest {
             return true;
         });
         add("console: opdone text", 40, () -> {
-            dev.serverCommand("invtodo opdone @a text \"Defeat the boss\"");
+            srv("invtodo opdone @a text \"Defeat the boss\"");
             return true;
         });
         add("opdone arrives", 10, () -> {
@@ -277,16 +309,16 @@ public final class OpsSelfTest {
             return true;
         });
         add("auto remove done OP rows", 60, () -> {
-            dev.serverCommand("invtodo opconfig autoRemoveDoneOpRows true");
-            dev.give("minecraft:gold_ingot", 3);
+            srv("invtodo opconfig autoRemoveDoneOpRows true");
+            srv("give @p minecraft:gold_ingot 3");
             return true;
         });
         add("auto removed", 10, () -> {
             if ((row("Defeat the boss") != null || row("minecraft:gold_ingot") != null) && stepTicks < 200) return false;
             check("autoRemoveDoneOpRows: done OP rows disappear (opdone + items held)", row("Defeat the boss") == null && row(
                 "minecraft:gold_ingot") == null, rows());
-            dev.serverCommand("invtodo opconfig autoRemoveDoneOpRows false");
-            dev.serverCommand("invtodo opclear @a silent");
+            srv("invtodo opconfig autoRemoveDoneOpRows false");
+            srv("invtodo opclear @a silent");
             return true;
         });
 
@@ -294,7 +326,7 @@ public final class OpsSelfTest {
         add("chest: place", 20, () -> {
             if (store().personal.size() > 0 && stepTicks < 60) return false;
             check("opclear", store().personal.isEmpty(), rows());
-            dev.clearInventory();
+            srv("clear @p");
             at("setblock ~2 ~ ~ minecraft:air");
             at("setblock ~2 ~ ~ minecraft:chest");
             return true;
@@ -326,7 +358,7 @@ public final class OpsSelfTest {
             if (!store().personal.isEmpty() && stepTicks < 100) return false;
             check("opremove chest = exact inverse", store().personal.isEmpty(), rows());
             // look at the chest for the player command
-            if (atLeast(1, 13, 0)) dev.serverCommand("execute as @p at @p align xyz run tp @s ~0.5 ~ ~0.5 -90 35");
+            if (atLeast(1, 13, 0)) srv("execute as @p at @p align xyz run tp @s ~0.5 ~ ~0.5 -90 35");
             else at("tp @p ~ ~ ~ -90 35");
             return true;
         });
@@ -363,13 +395,13 @@ public final class OpsSelfTest {
             check("command block runs /invtodo opadd", row("CB_row") != null && row("CB_row").op, rows());
             at("setblock ~3 ~1 ~ minecraft:air");
             at("setblock ~3 ~ ~ minecraft:air");
-            dev.serverCommand("invtodo opclear @a silent");
+            srv("invtodo opclear @a silent");
             return true;
         });
 
         // ---- shared list per player
         add("createfor", 60, () -> {
-            dev.serverCommand("invtodo opshare createfor @a Quest-");
+            srv("invtodo opshare createfor @a Quest-");
             return true;
         });
         add("createfor: switched", 10, () -> {
@@ -377,7 +409,7 @@ public final class OpsSelfTest {
             if ((l == null || !l.name.startsWith("Quest-")) && stepTicks < 100) return false;
             check("createfor: the player's own list is shown", l != null && l.name.equals("Quest-" + mc().playerName()), l == null ? null : l.name);
             check("server-managed list", l != null && l.managed, null);
-            dev.serverCommand("invtodo opadd @a item minecraft:emerald 2");
+            srv("invtodo opadd @a item minecraft:emerald 2");
             return true;
         });
         add("createfor: row", 10, () -> {
@@ -419,13 +451,85 @@ public final class OpsSelfTest {
             ShareServer.Config c = sc().serverConfig();
             if (!c.playersCanDeleteOpRows && stepTicks < 100) return false;
             check("settings page click changes the server setting", c.playersCanDeleteOpRows, null);
-            dev.serverCommand("invtodo opconfig playersCanDeleteOpRows false");
+            srv("invtodo opconfig playersCanDeleteOpRows false");
             dev.closeScreen();
             return true;
         });
+        if (mp) {
+            add("requireMod: modded player stays", 20 * 20, () -> {
+                srv("invtodo opconfig requireMod true");
+                return true;
+            });
+            add("requireMod: still connected", 10, () -> {
+                check("requireMod on: a player with the mod is not kicked", dev.inWorld() && sc().hasServerMod(), null);
+                srv("invtodo opconfig requireMod false");
+                return true;
+            });
+        }
+        if (shots) {
+            // wiki screenshots (26.x only: Minecraft's own method names are not obfuscated there)
+            add("shots: chest", 40, () -> {
+                for (ShareClient.SharedList l : sc().lists()) srv("invtodo opshare disband \"" + l.name + "\"");
+                srv("invtodo opclear @a silent");
+                srv("gamemode creative @p");
+                at("setblock ~2 ~ ~ minecraft:air");
+                at("setblock ~2 ~ ~ minecraft:chest");
+                return true;
+            });
+            add("shots: fill", 20, () -> {
+                slot(2, 0, named("Defeat the Wither"), 1);
+                slot(2, 1, named("Find a stronghold"), 1);
+                slot(2, 2, "minecraft:diamond", 8);
+                slot(2, 3, "minecraft:iron_ingot", 32);
+                slot(2, 4, "minecraft:ender_eye", 12);
+                at("invtodo opadd @p chest ~2 ~ ~");
+                srv("execute as @p at @p align xyz run tp @s ~0.5 ~ ~0.5 -90 35");
+                return true;
+            });
+            add("shots: open chest", 30, () -> {
+                Core.settings().countOpenContainer = false; // goals stay open in the picture
+                use();
+                return true;
+            });
+            add("shots: chest screenshot", 10, () -> {
+                dev.screenshot("ops_chest");
+                dev.closeScreen();
+                at("setblock ~2 ~ ~ minecraft:air");
+                at("setblock ~2 ~ ~ minecraft:command_block{Command:\"invtodo opdone @p text \\\"Defeat the Wither\\\"\"}");
+                return true;
+            });
+            add("shots: open command block", 30, () -> {
+                use();
+                return true;
+            });
+            add("shots: command block screenshot", 10, () -> {
+                dev.screenshot("ops_cmdblock");
+                dev.closeScreen();
+                at("setblock ~2 ~1 ~ minecraft:redstone_block");
+                return true;
+            });
+            add("shots: quest done", 20, () -> {
+                TodoEntry t = row("Defeat the Wither");
+                if ((t == null || !t.isDone()) && stepTicks < 100) return false;
+                check("command block opdone ticks the quest row", t != null && t.isDone(), rows());
+                srv("gamemode survival @p");
+                return true;
+            });
+            add("shots: open inventory", 10, () -> {
+                return openInventory();
+            });
+            add("shots: quest screenshot", 10, () -> {
+                dev.screenshot("ops_quest_done");
+                dev.closeScreen();
+                at("setblock ~2 ~1 ~ minecraft:air");
+                at("setblock ~2 ~ ~ minecraft:air");
+                Core.settings().countOpenContainer = true;
+                return true;
+            });
+        }
         add("cleanup", 40, () -> {
-            for (ShareClient.SharedList l : sc().lists()) dev.serverCommand("invtodo opshare disband \"" + l.name + "\"");
-            dev.serverCommand("invtodo opclear @a silent");
+            for (ShareClient.SharedList l : sc().lists()) srv("invtodo opshare disband \"" + l.name + "\"");
+            srv("invtodo opclear @a silent");
             return true;
         });
     }
@@ -440,7 +544,7 @@ public final class OpsSelfTest {
         Core.devTick = null;
         try {
             List<String> out = new ArrayList<>(log);
-            out.add(0, fails == 0 ? "ALL PASSED (ops)" : "FAILED: " + fails + " (ops)");
+            out.add(0, fails == 0 ? "ALL PASSED (ops" + (mp ? "-mp)" : ")") : "FAILED: " + fails + " (ops" + (mp ? "-mp)" : ")"));
             Files.write(dev.gameDir()
                 .resolve("selftest_result.txt"), out, StandardCharsets.UTF_8);
             Files.deleteIfExists(mc().configDir()

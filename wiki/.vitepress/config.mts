@@ -22,6 +22,7 @@ function sidebar(p: string, t: Record<string, string>): DefaultTheme.Sidebar {
         { text: t.hud, link: `${p}/guide/hud` },
         { text: t.positions, link: `${p}/guide/positions` },
         { text: t.sharing, link: `${p}/guide/sharing` },
+        { text: t.admins, link: `${p}/guide/admins` },
       ],
     },
     {
@@ -61,15 +62,15 @@ function slugify(str: string): string {
 const en = {
   start: 'Getting started', intro: 'What is Inventory ToDo?', install: 'Installation',
   using: 'Using the mod', panel: 'The panel', adding: 'Adding items', goals: 'Goals and counting',
-  ingredients: 'Recipe ingredients', hud: 'HUD', positions: 'Panel position & minimize', sharing: 'Sharing (1.3.0+)',
-  reference: 'Reference', settings: 'Settings & key bindings', commands: 'Commands', server: 'Server config',
+  ingredients: 'Recipe ingredients', hud: 'HUD', positions: 'Panel position & minimize', sharing: 'Sharing (1.3.0+)', admins: 'For server admins & map makers (1.4.0+)',
+  reference: 'Reference', settings: 'Settings & key bindings', commands: 'Commands', server: 'Server settings',
   versions: 'Supported versions', more: 'More', faq: 'FAQ',
 }
 
 const ja = {
   start: 'はじめに', intro: 'Inventory ToDo とは', install: 'インストール',
   using: '使い方', panel: 'パネル', adding: 'アイテムの追加', goals: '目標数とカウント',
-  ingredients: 'レシピの材料', hud: 'HUD', positions: 'パネルの位置と最小化', sharing: '共有 (1.3.0+)',
+  ingredients: 'レシピの材料', hud: 'HUD', positions: 'パネルの位置と最小化', sharing: '共有 (1.3.0+)', admins: 'サーバー管理者・マップ制作者向け (1.4.0+)',
   reference: 'リファレンス', settings: '設定とキー割り当て', commands: 'コマンド', server: 'サーバー設定',
   versions: '対応バージョン', more: 'その他', faq: 'よくある質問',
 }

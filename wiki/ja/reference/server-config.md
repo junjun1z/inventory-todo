@@ -1,33 +1,65 @@
 ---
-description: Inventory ToDo のサーバー設定 config/inventorytodo/server.json。共有リストのオン／オフ、1 人あたりのリスト数、1 リストの行数の上限。
+description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opconfig か config/inventorytodo/server.json で変更。ワールドごとの値は <world>/data/inventorytodo/settings.json。
 ---
 
 # サーバー設定
 
-サーバーへの導入は任意で、[共有リスト](/ja/guide/sharing#共有リスト) を使うときだけ必要です。導入すると、初回起動時に `config/inventorytodo/server.json` が作られます：
+サーバーへの導入は任意です。導入すると、[共有リスト](/ja/guide/sharing#共有リスト)、[OP コマンド](/ja/reference/commands#op-コマンド)、そして下の設定が使えるようになります。
 
-```json
-{
-  "enabled": true,
-  "maxListsPerPlayer": 10,
-  "maxRowsPerList": 200
-}
+## 設定の変え方
+
+**ゲーム内（OP）：** `/invtodo opconfig` を実行するか、パネルの設定の一番下にある「サーバー設定（OP）…」をクリックします。パネルにサーバー設定画面が出るので、値をクリックして変えます。変更は全員にすぐ反映され、再起動は要りません。
+
+![パネルのサーバー設定画面](/images/ja/ops-settings.webp)
+
+**コマンドで**（OP、コンソール、コマンドブロック）：
+
+```
+/invtodo opconfig                          全設定を表示（mod を入れたプレイヤーには設定画面）
+/invtodo opconfig playersCanEdit           設定を 1 つ表示
+/invtodo opconfig playersCanEdit false     変更
 ```
 
-| キー | 初期値 | 範囲 | 意味 |
-|---|---|---|---|
-| `enabled` | `true` | `true` / `false` | 共有リストのオン／オフ。オフのとき、プレイヤーには「このサーバーでは共有リストが無効です」と表示されます |
-| `maxListsPerPlayer` | `10` | 1〜1000 | 1 人が参加できる共有リストの数 |
-| `maxRowsPerList` | `200` | 1〜10000 | 1 つの共有リストの最大行数 |
+1.7.10 では `/invtodo opconfig` で、画面の代わりにチャットにボタン付きで一覧が出ます。
 
-ファイルを編集したらサーバーを再起動してください。
+**ファイルで：**
 
-## 共有リストの保存場所
+| ファイル | 意味 |
+|---|---|
+| `config/inventorytodo/server.json` | このサーバーの全ワールドの既定値。サーバーを止めてから編集 |
+| `<world>/data/inventorytodo/settings.json` | `opconfig` で変えた値。`server.json` より優先され、ワールドと一緒に移動するので、**配布マップ** は設定ごと配れます |
 
-共有リストはワールドの中の `<world>/data/inventorytodo/` に保存されます。ワールドフォルダーと一緒に移動し、ワールドのバックアップにも含まれます。シングルプレイと LAN では、内蔵サーバーがセーブデータ内の同じ場所を使います。
+ワールドのファイルに書かれるのはゲーム内で変えた設定だけで、それ以外は `server.json` の値が使われます。
+
+## 設定の一覧
+
+| 設定 | 既定値 | 働き |
+|---|---|---|
+| `requireMod` | `false` | Inventory ToDo を入れていないプレイヤーを、参加 15 秒後に「mod が必要」というメッセージ付きでキック |
+| `playersCanEdit` | `true` | `false`：個人リストが読み取り専用になる。追加・削除・編集・並べ替え・インポートができない（テキスト行のチェックはできる）。リストをクエストログにするマップ向け |
+| `playersCanDeleteOpRows` | `false` | OP コマンドで追加された行をプレイヤーが削除できる |
+| `playersCanEditOpRows` | `false` | OP コマンドで追加された行の文字と目標数をプレイヤーが変えられる |
+| `opRowsManualDone` | `false` | OP コマンドで追加された行をプレイヤーが手でチェックできる。オフなら管理者のアイテム行はアイテムを持ったときだけ、テキスト行は `/invtodo opdone` だけで完了 |
+| `deleteDoneOpRows` | `true` | 完了した管理者の行はいつでも削除できる（上の設定で禁止していても） |
+| `autoRemoveDoneOpRows` | `false` | 完了した管理者の行が自動で消える |
+| `allowSendRows` | `true` | プレイヤー同士でチャットを使って行を送れる |
+| `sharedLists` | `true` | このサーバーで共有リストを使える（OP コマンドはオフでも動く） |
+| `maxListsPerPlayer` | `10` | 1 人が入れる共有リストの数（1–1000）。OP コマンドは無視 |
+| `maxRowsPerList` | `200` | 1 つの共有リストの最大行数（1–10000）。OP コマンドは無視 |
+| `maxChestRows` | `30` | 1 つのコンテナから読める最大行数（まとめた後、1–1000）。超えると何も追加されない |
+
+1.3 の `server.json` の `"enabled"`（共有リスト）もそのまま読まれ、`sharedLists` と同じ意味になります。
+
+## 管理者の行
+
+`/invtodo opadd` で追加した行は **管理者の行** です。パネルで小さな鍵が付き、上の `...OpRows` の設定に従います。既定値なら、渡したクエストをプレイヤーが消すことはできず、完了したら片付けられます。プレイヤーが自分で追加した行は、これらの設定の影響を受けません（`playersCanEdit` を除く）。
+
+## データの保存場所
+
+共有リストとワールドの設定はワールドの中 `<world>/data/inventorytodo/` に保存されます。ワールドフォルダと一緒に移動し、ワールドのバックアップにも含まれます。シングルプレイと LAN では、内部サーバーがセーブデータ内の同じフォルダを使います。
 
 ## サーバーに要らないもの
 
-- プレイヤーに行を送る機能とリストのコピーは、サーバーに mod がなくても使えます。
-- mod を入れていないプレイヤーも、mod のあるサーバーに参加できます。
-- 権限の設定などは不要です。`/invtodo` コマンドは各プレイヤーのクライアントで動きます。
+- 行の送信とリストのコピーは、サーバーに mod がなくても使えます。
+- mod を入れていないプレイヤーも、mod のあるサーバーに参加できます（`requireMod` をオンにしない限り）。
+- 権限プラグインは不要です。OP コマンドは通常の OP レベル 2 を使い、プレイヤー用コマンドは各プレイヤーのクライアントで動きます。

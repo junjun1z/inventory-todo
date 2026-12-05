@@ -53,8 +53,8 @@ public final class SelfTest {
             Log.info("GIF scene armed");
             return;
         }
-        if (flag.trim().equals("ops")) {
-            OpsSelfTest ot = new OpsSelfTest(dev);
+        if (flag.trim().startsWith("ops")) {
+            OpsSelfTest ot = new OpsSelfTest(dev, flag.trim().equals("ops-mp"), flag.trim().equals("ops-shots"));
             Core.devTick = ot::tick;
             Log.info("OPS SELFTEST armed");
             return;
