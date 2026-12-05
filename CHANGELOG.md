@@ -3,6 +3,24 @@
 All notable changes to Inventory ToDo. The newest version is at the top.
 The release workflow uses the section that matches the tag as the release notes.
 
+## [1.4.0]
+
+### Added
+- **Commands for server admins and map makers** (OP level 2, the server console and **command blocks**; the server needs the mod):
+  - `/invtodo opadd <target> item|text|chest ...` adds rows to players' lists. `chest <x> <y> <z> [in <dimension>]` reads a container: same items are merged into one goal, a **renamed paper** becomes a text row. Options `once` (skip rows that are already there) and `silent` (no chat notice).
+  - `opremove` (with `chest` the exact opposite of `opadd chest`), `opclear [done]`, `opdone` / `opundone` (tick quests, e.g. when a boss dies), `opview`.
+  - `opshare create|createfor|add|kick|owner|disband|list|members`: `createfor @a Quest-` gives every player their own **server-managed list** that they can't leave or delete; rows sent to a player go there, their personal list stays theirs.
+  - Targets: a player, any selector (`@a`, `@p[...]`) or `shared <list>`. Selectors work for everyone they can and report the players who were skipped (offline or without the mod).
+  - In command blocks the success count is the number of rows changed (0 = nothing happened); 1.8–1.12.2 also fill the `QueryResult` stat.
+- **Admin rows**: rows added by OP commands show a lock. By default players can't delete, edit or tick them; item rows finish by holding the items, text rows by `opdone`. Finished admin rows can be deleted.
+- **Server settings in game**: `/invtodo opconfig` opens a settings page in the panel (1.7.10: in chat with buttons), or `/invtodo opconfig <setting> <value>`. Settings: `requireMod` (kick players without the mod), `playersCanEdit`, `playersCanDeleteOpRows`, `playersCanEditOpRows`, `opRowsManualDone`, `deleteDoneOpRows`, `autoRemoveDoneOpRows`, `allowSendRows`, `sharedLists`, `maxListsPerPlayer`, `maxRowsPerList`, `maxChestRows`. Changed values are saved in the world (`<world>/data/inventorytodo/settings.json`) and override `config/inventorytodo/server.json`, so maps keep their settings.
+- **Player commands** (no OP, work on any server): `/invtodo add item <id> [count]`, `add text "<text>"`, `add chest` (the container you look at), `remove item|text|chest`, `clear [done]`. They edit the list that is shown.
+- Tab completion for the new commands (except Forge 1.14–1.17.1 and Fabric 1.14–1.16.1, as before).
+- Wiki: new page "For server admins & map makers" with a quest-map walkthrough, plus the full command and server settings reference.
+
+### Changed
+- `server.json`: `enabled` is now called `sharedLists` (the old name is still read).
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
