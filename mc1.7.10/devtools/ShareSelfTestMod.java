@@ -508,7 +508,7 @@ public class ShareSelfTestMod {
                 sc().devChat.clear();
                 Commands.run("help");
                 check("help shows commands", chatHas("block"), sc().devChat);
-                check("help hides share commands", !chatHas("share create"), null);
+                check("help hides share commands", !chatHas("sharelist create"), null);
                 return true;
             });
         } else {
@@ -560,9 +560,9 @@ public class ShareSelfTestMod {
             });
             add("screenshot shared list", 5, () -> {
                 shot("shared");
-                List<String> tip = panel().panelTooltip(gui, p("px") + 30, p("py") + 12 + 5);
+                List<String> tip = panel().panelTooltip(gui, p("px") + 30, p("listTop") - 5);
                 check("members tooltip", tip.size() >= 3, tip);
-                click(p("px") + 30, p("py") + 12 + 5, 0);
+                click(p("px") + 30, p("listTop") - 5, 0);
                 List<String> l = menuLabels();
                 check("members menu (owner)", l.size() == 6, l);
                 return true;
@@ -621,7 +621,7 @@ public class ShareSelfTestMod {
                 check("commands: switch \"Team Base\"", sc().active() != null && sc().active().name.equals("Team Base"), null);
                 Commands.run("share invite Bot");
                 Commands.run("help");
-                check("commands: help lists share commands", chatHas("share create"), null);
+                check("commands: help lists share commands", chatHas("sharelist create"), null);
                 return true;
             });
             add("commands: server answer", 10, () -> {
@@ -797,7 +797,7 @@ public class ShareSelfTestMod {
             add("disband", 5, () -> {
                 openInventory();
                 if (sc().active() == null) sc().switchTo(listId);
-                click(p("px") + 30, p("py") + 12 + 5, 0);
+                click(p("px") + 30, p("listTop") - 5, 0);
                 clickMenu(tr("inventorytodo.share.menu.disband"));
                 check("disband asks first", pf("prompt") != null, null);
                 clickBtn("PROMPT_OK");

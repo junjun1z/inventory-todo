@@ -433,7 +433,7 @@ public final class ShareSelfTest {
                 check("[" + lang + "] + Shared disabled without the server mod", btn("SEL_SHARED")[3] == 0, null);
                 clickBtn("SEL_CANCEL");
                 Commands.run("help");
-                check("[" + lang + "] help hides share commands", !chatHas("share create"), null);
+                check("[" + lang + "] help hides share commands", !chatHas("sharelist create"), null);
                 return true;
             });
         } else {
@@ -494,13 +494,13 @@ public final class ShareSelfTest {
             add("[" + lang + "] screenshot tooltip", 5, () -> {
                 dev.clearOverlays();
                 shot("tooltip_" + lang);
-                TodoPanel.devMouse = new int[] { p("px") + 30, p("py") + 12 + 5 };
+                TodoPanel.devMouse = new int[] { p("px") + 30, p("listTop") - 5 };
                 return true;
             });
             add("[" + lang + "] screenshot members tooltip", 5, () -> {
                 shot("members_tip_" + lang);
                 TodoPanel.devMouse = null;
-                click(p("px") + 30, p("py") + 12 + 5, 0);
+                click(p("px") + 30, p("listTop") - 5, 0);
                 List<String> l = menuLabels();
                 check("[" + lang + "] members menu (owner)", l.size() == 6, l);
                 return true;
@@ -557,7 +557,7 @@ public final class ShareSelfTest {
                     check("commands: switch \"Team Base\"", sc().active() != null && sc().active().name.equals("Team Base"), null);
                     Commands.run("share invite Bot");
                     Commands.run("help");
-                    check("commands: help lists share commands", chatHas("share create"), null);
+                    check("commands: help lists share commands", chatHas("sharelist create"), null);
                     return true;
                 });
                 add("commands: server answer", 10, () -> {
@@ -655,7 +655,7 @@ public final class ShareSelfTest {
             });
             add("screenshot settings", 5, () -> {
                 shot("settings_en");
-                click(p("px") + 20, p("listTop") + 2 + 11 * 14 + 4, 0); // blocked players
+                click(p("px") + 20, p("listTop") + 2 + 13 * 14 + 4, 0); // blocked players
                 check("settings: blocked players menu", menuLabels().size() == 1 && menuLabels().get(0)
                     .contains("Bot"), menuLabels());
                 clickMenu("Bot");
@@ -715,7 +715,7 @@ public final class ShareSelfTest {
             if (!openInventory()) return false;
                 ShareClient.SharedList l = sc().active();
                 if (l == null) return true;
-                click(p("px") + 30, p("py") + 12 + 5, 0);
+                click(p("px") + 30, p("listTop") - 5, 0);
                 clickMenu(tr("inventorytodo.share.menu.disband"));
                 check("[" + lang + "] disband asks first", pf("prompt") != null, null);
                 clickBtn("PROMPT_OK");
