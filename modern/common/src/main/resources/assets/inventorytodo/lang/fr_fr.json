@@ -403,6 +403,8 @@
   "inventorytodo.op.setting.tabNameShared.desc": "Vide : nom traduit. Texte : affiché tel quel pour tous (12 caractères max.)",
   "inventorytodo.op.setting.tabNameServer": "Nom de l'onglet Serveur",
   "inventorytodo.op.setting.tabNameServer.desc": "Vide : nom traduit. Texte : affiché tel quel pour tous (12 caractères max., ex. Quêtes)",
+  "inventorytodo.tab.show_all": "Afficher toutes les listes du serveur (OP)",
+  "inventorytodo.op.check.lists": "%1$s sur %2$s correspondent",
   "inventorytodo.config.hudSource": "Le HUD affiche",
   "inventorytodo.hud_source.current": "Liste affichée",
   "inventorytodo.hud_source.pinned": "Listes épinglées",

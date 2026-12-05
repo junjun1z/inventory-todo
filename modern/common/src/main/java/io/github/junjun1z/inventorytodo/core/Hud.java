@@ -79,8 +79,7 @@ public final class Hud {
         java.util.Set<String> seen = new java.util.HashSet<>();
         boolean personalOk = !sc.personalOff();
         if (sc.hasServerMod() && sc.serverConfig().hudForceServerList) {
-            ShareClient.SharedList a = sc.active();
-            ShareClient.SharedList l = a != null && a.managed ? a : sc.tabList(ShareClient.TAB_SERVER);
+            ShareClient.SharedList l = sc.hudServerList();
             if (l != null && seen.add(l.id)) out.add(new Source(l.id, header(sc, l), l.rows, s.hudMaxRows, s.hudHideDone));
         }
         if (s.hudSource == Settings.HudSource.PINNED) {

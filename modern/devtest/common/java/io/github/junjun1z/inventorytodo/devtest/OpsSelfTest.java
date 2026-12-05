@@ -465,6 +465,19 @@ public final class OpsSelfTest {
         add("opswitch personal", 10, () -> {
             if (sc().active() != null && stepTicks < 100) return false;
             check("opswitch personal", sc().active() == null, null);
+            srv("invtodo opadd oplistfor Quest- @a text \"Talk to the guide\" silent");
+            return true;
+        });
+        add("unseen: ! on the Server tab", 10, () -> {
+            if (!sc().tabUnseen(ShareClient.TAB_SERVER) && stepTicks < 100) return false;
+            check("new rows in a list not shown: ! on its tab", sc().tabUnseen(ShareClient.TAB_SERVER) && !sc().tabUnseen(ShareClient.TAB_MINE), null);
+            return true;
+        });
+        add("unseen: screenshot", 10, () -> {
+            if (!openInventory()) return false;
+            if (stepTicks < 5) return false;
+            if (shots) dev.screenshot("ops_tabs_unseen");
+            dev.closeScreen();
             srv("invtodo opswitch @a oplistfor Quest- silent");
             return true;
         });
@@ -472,6 +485,7 @@ public final class OpsSelfTest {
             ShareClient.SharedList l = sc().active();
             if ((l == null || !l.managed) && stepTicks < 100) return false;
             check("opswitch oplistfor", l != null && l.managed, null);
+            check("opened list: ! gone", !sc().tabUnseen(ShareClient.TAB_SERVER), null);
             srv("invtodo opconfig tabNameServer Quests");
             return true;
         });
@@ -542,6 +556,56 @@ public final class OpsSelfTest {
             cfg.hudPins.clear();
             cfg.save();
             srv("invtodo opconfig tabNameServer default");
+            return true;
+        });
+        add("show all oplists", 10, () -> {
+            if (!sc().isOp()) {
+                info("client is not OP: show-all check skipped");
+                return true;
+            }
+            srv("invtodo oplist create Staff");
+            return true;
+        });
+        add("show all oplists: on", 10, () -> {
+            if (!sc().isOp()) return true;
+            if (stepTicks < 10) return false;
+            check("oplist I am not in: not sent", sc().byName("Staff") == null, null);
+            sc().setShowAllOplists(true);
+            return true;
+        });
+        add("show all oplists: shown greyed", 10, () -> {
+            if (!sc().isOp()) return true;
+            ShareClient.SharedList l = sc().byName("Staff");
+            if (l == null && stepTicks < 100) return false;
+            check("show all oplists: the OP sees a list they are not in", l != null && sc().viewer(l), null);
+            return true;
+        });
+        add("show all oplists: picker", 10, () -> {
+            if (!sc().isOp()) return true;
+            if (!openInventory()) return false;
+            if (stepTicks < 5) return false;
+            try {
+                Method m = TodoPanel.class.getDeclaredMethod("pickerMenu", int.class, int.class, int.class);
+                m.setAccessible(true);
+                m.invoke(TodoPanel.INSTANCE, ShareClient.TAB_SERVER, (Integer) pf("px") + 40, (Integer) pf("py") + 24);
+            } catch (Exception e) {
+                check("server picker menu", false, e);
+            }
+            return true;
+        });
+        add("show all oplists: screenshot", 10, () -> {
+            if (!sc().isOp()) return true;
+            if (stepTicks < 3) return false;
+            if (shots) dev.screenshot("ops_server_picker_all");
+            dev.closeScreen();
+            sc().setShowAllOplists(false);
+            return true;
+        });
+        add("show all oplists: off", 10, () -> {
+            if (!sc().isOp()) return true;
+            if (sc().byName("Staff") != null && stepTicks < 100) return false;
+            check("show all oplists off: the list is gone", sc().byName("Staff") == null, null);
+            srv("invtodo oplist disband Staff");
             return true;
         });
 

@@ -1,7 +1,9 @@
 package io.github.junjun1z.inventorytodo;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -18,6 +20,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import io.github.junjun1z.inventorytodo.compat.Compat;
+import io.github.junjun1z.inventorytodo.share.ShareClient;
 
 /**
  * Shows unfinished rows on the screen while playing (no screen open). While a container screen is open the panel draws
@@ -66,47 +69,135 @@ public final class TodoHud {
     /** Ghost frame {x, y, w, h} drawn in the last frame of a container screen, or null */
     static int[] ghostBox;
 
-    /** What the HUD shows, measured and placed */
-    private static final class Model {
+    /** One list in the HUD: a header and its rows */
+    private static final class Section {
 
         String title, moreText;
         final List<TodoEntry> rows = new ArrayList<>();
         final List<String> texts = new ArrayList<>(), counters = new ArrayList<>();
+    }
+
+    /** What the HUD shows, measured and placed */
+    private static final class Model {
+
+        final List<Section> sections = new ArrayList<>();
         int x, y, w, h;
     }
 
-    /** @param ghost true = also when there is nothing to show (title only) */
+    /** A list to show: its rows, header and limits */
+    private static final class Source {
+
+        final String title;
+        final List<TodoEntry> rows;
+        final int max;
+        final boolean hideDone;
+
+        Source(String title, List<TodoEntry> rows, int max, boolean hideDone) {
+            this.title = title;
+            this.rows = rows;
+            this.max = max;
+            this.hideDone = hideDone;
+        }
+    }
+
+    private static String header(ShareClient sc, ShareClient.SharedList l) {
+        if (l == null) return sc.hasServerMod() ? sc.tabName(ShareClient.TAB_MINE)
+            : StatCollector.translateToLocal("inventorytodo.hud.title");
+        return sc.tabName(l.managed ? ShareClient.TAB_SERVER : ShareClient.TAB_SHARED) + ": " + l.name;
+    }
+
+    /** Lists the HUD shows, top to bottom: the forced server list (server setting), then the player's choice */
+    static List<Source> sources() {
+        ShareClient sc = ShareClient.INSTANCE;
+        List<TodoEntry> personal = TodoPanel.INSTANCE.personalForHud();
+        List<Source> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        boolean personalOk = !sc.personalOff();
+        int max = TodoConfig.hudMaxRows;
+        if (sc.hasServerMod() && sc.serverConfig().hudForceServerList) {
+            ShareClient.SharedList l = sc.hudServerList();
+            if (l != null && seen.add(l.id)) out.add(new Source(header(sc, l), l.rows, max, true));
+        }
+        if ("PINNED".equals(TodoConfig.hudSource)) {
+            for (TodoConfig.Pin p : TodoConfig.hudPins) {
+                if ("personal".equals(p.id)) {
+                    if (personalOk && seen.add(p.id))
+                        out.add(new Source(header(sc, null), personal, p.maxRows, p.hideDone));
+                    continue;
+                }
+                ShareClient.SharedList l = sc.list(p.id);
+                if (l != null && seen.add(l.id)) out.add(new Source(header(sc, l), l.rows, p.maxRows, p.hideDone));
+            }
+        } else {
+            ShareClient.SharedList l = sc.active();
+            if (l != null) {
+                if (seen.add(l.id)) out.add(new Source(header(sc, l), l.rows, max, true));
+            } else if (personalOk && seen.add("personal")) out.add(new Source(header(sc, null), personal, max, true));
+        }
+        return out;
+    }
+
+    /** Development: headers of the lists the HUD would show (self-test) */
+    public static List<String> devTitles() {
+        List<String> out = new ArrayList<>();
+        for (Source so : sources()) out.add(so.title);
+        return out;
+    }
+
+    /** @param ghost true = also when there is nothing to show (titles only) */
     private static Model model(int sw, int sh, boolean ghost) {
         Minecraft mc = Minecraft.getMinecraft();
-        List<TodoEntry> all = TodoPanel.INSTANCE.entriesForHud();
-        List<TodoEntry> open = new ArrayList<>();
-        for (TodoEntry e : all) if (!e.isDone()) open.add(e);
-        if (open.isEmpty() && !ghost) return null;
-
-        Model m = new Model();
         FontRenderer fr = mc.fontRenderer;
-        int rows = Math.min(open.size(), TodoConfig.hudMaxRows);
-        io.github.junjun1z.inventorytodo.share.ShareClient.SharedList shared = io.github.junjun1z.inventorytodo.share.ShareClient.INSTANCE
-            .active();
-        String name = shared != null ? fr.trimStringToWidth(shared.name, 130)
-            : StatCollector.translateToLocal("inventorytodo.hud.title");
-        m.title = name + " " + EnumChatFormatting.GRAY + (all.size() - open.size()) + "/" + all.size();
-        int w = fr.getStringWidth(m.title);
-        for (int i = 0; i < rows; i++) {
-            TodoEntry e = open.get(i);
-            String c = e.item == null ? "" : (e.target > 0 ? e.have + "/" + e.target : String.valueOf(e.have));
-            String t = e.displayText();
-            int iconW = e.item != null ? 10 : 0;
-            int cw = c.isEmpty() ? 0 : fr.getStringWidth(c) + 6;
-            int maxText = MAX_W - iconW - cw;
-            if (fr.getStringWidth(t) > maxText) t = fr.trimStringToWidth(t, maxText - fr.getStringWidth("...")) + "...";
-            m.rows.add(e);
-            m.texts.add(t);
-            m.counters.add(c);
-            w = Math.max(w, iconW + fr.getStringWidth(t) + cw);
+        Model m = new Model();
+        int w = 0, h = 0;
+        List<Source> src = sources();
+        for (Source so : src) {
+            List<TodoEntry> open = new ArrayList<>();
+            int done = 0;
+            for (TodoEntry e : so.rows) {
+                if (e.isDone()) {
+                    done++;
+                    if (so.hideDone) continue;
+                }
+                open.add(e);
+            }
+            if (open.isEmpty() && !ghost) continue;
+            Section sec = new Section();
+            int rows = Math.min(open.size(), so.max);
+            sec.title = fr.trimStringToWidth(so.title, 130) + " "
+                + EnumChatFormatting.GRAY
+                + done
+                + "/"
+                + so.rows.size();
+            w = Math.max(w, fr.getStringWidth(sec.title));
+            for (int i = 0; i < rows; i++) {
+                TodoEntry e = open.get(i);
+                String c = e.item == null ? "" : (e.target > 0 ? e.have + "/" + e.target : String.valueOf(e.have));
+                String t = e.displayText();
+                int iconW = e.item != null ? 10 : 0;
+                int cw = c.isEmpty() ? 0 : fr.getStringWidth(c) + 6;
+                int maxText = MAX_W - iconW - cw;
+                if (fr.getStringWidth(t) > maxText)
+                    t = fr.trimStringToWidth(t, maxText - fr.getStringWidth("...")) + "...";
+                sec.rows.add(e);
+                sec.texts.add(t);
+                sec.counters.add(c);
+                w = Math.max(w, iconW + fr.getStringWidth(t) + cw);
+            }
+            sec.moreText = open.size() > rows ? "+" + (open.size() - rows) : null;
+            h += (m.sections.isEmpty() ? 0 : 3) + ROW_H + rows * ROW_H + (sec.moreText != null ? ROW_H : 0);
+            m.sections.add(sec);
         }
-        m.moreText = open.size() > rows ? "+" + (open.size() - rows) : null;
-        m.h = ROW_H + rows * ROW_H + (m.moreText != null ? ROW_H : 0) + 2;
+        if (m.sections.isEmpty()) {
+            if (!ghost) return null;
+            Section sec = new Section();
+            sec.title = StatCollector
+                .translateToLocal(src.isEmpty() ? "inventorytodo.tab.none" : "inventorytodo.hud.title");
+            w = fr.getStringWidth(sec.title);
+            h = ROW_H;
+            m.sections.add(sec);
+        }
+        m.h = h + 2;
         m.w = w + 6;
 
         if ("FREE".equals(TodoConfig.hudAnchor)) {
@@ -185,33 +276,48 @@ public final class TodoHud {
         try {
             GL11.glDisable(GL11.GL_LIGHTING);
             Gui.drawRect(x, y, x + w, y + m.h, bg);
-            fr.drawStringWithShadow(m.title, x + 3, y + 2, 0xFFFFFF);
-            for (int i = 0; i < m.rows.size(); i++) {
-                TodoEntry e = m.rows.get(i);
-                int ry = y + ROW_H + 1 + i * ROW_H;
-                int tx = x + 3;
-                if (e.item != null) {
-                    GL11.glPushMatrix();
-                    GL11.glTranslatef(tx, ry, 0);
-                    GL11.glScalef(0.5f, 0.5f, 1f);
-                    try {
-                        Compat.get()
-                            .drawItem(0, 0, TodoEntry.renderable(e.item));
-                    } catch (Throwable ignored) {}
-                    GL11.glPopMatrix();
-                    GL11.glDisable(GL11.GL_LIGHTING);
-                    GL11.glDisable(GL11.GL_DEPTH_TEST);
-                    tx += 10;
+            int ry = y + 2;
+            for (int k = 0; k < m.sections.size(); k++) {
+                Section sec = m.sections.get(k);
+                if (k > 0) {
+                    Gui.drawRect(x + 2, ry, x + w - 2, ry + 1, 0x40FFFFFF);
+                    ry += 3;
                 }
-                fr.drawStringWithShadow(m.texts.get(i), tx, ry, 0xE0E0E0);
-                String c = m.counters.get(i);
-                if (!c.isEmpty()) {
-                    int col = e.have > 0 ? 0xFFFF55 : 0xFF7777;
-                    fr.drawStringWithShadow(c, x + w - 3 - fr.getStringWidth(c), ry, col);
+                fr.drawStringWithShadow(sec.title, x + 3, ry, 0xFFFFFF);
+                ry += ROW_H;
+                for (int i = 0; i < sec.rows.size(); i++) {
+                    TodoEntry e = sec.rows.get(i);
+                    int tx = x + 3;
+                    if (e.item != null) {
+                        GL11.glPushMatrix();
+                        GL11.glTranslatef(tx, ry - 1, 0);
+                        GL11.glScalef(0.5f, 0.5f, 1f);
+                        try {
+                            Compat.get()
+                                .drawItem(0, 0, TodoEntry.renderable(e.item));
+                        } catch (Throwable ignored) {}
+                        GL11.glPopMatrix();
+                        GL11.glDisable(GL11.GL_LIGHTING);
+                        GL11.glDisable(GL11.GL_DEPTH_TEST);
+                        tx += 10;
+                    }
+                    fr.drawStringWithShadow(
+                        (e.isDone() ? EnumChatFormatting.STRIKETHROUGH.toString() : "") + sec.texts.get(i),
+                        tx,
+                        ry,
+                        e.isDone() ? 0x808080 : 0xE0E0E0);
+                    String c = sec.counters.get(i);
+                    if (!c.isEmpty()) {
+                        int col = e.isDone() ? 0x55FF55 : e.have > 0 ? 0xFFFF55 : 0xFF7777;
+                        fr.drawStringWithShadow(c, x + w - 3 - fr.getStringWidth(c), ry, col);
+                    }
+                    ry += ROW_H;
+                }
+                if (sec.moreText != null) {
+                    fr.drawStringWithShadow(sec.moreText, x + 3, ry, 0x9090A0);
+                    ry += ROW_H;
                 }
             }
-            if (m.moreText != null)
-                fr.drawStringWithShadow(m.moreText, x + 3, y + ROW_H + 1 + m.rows.size() * ROW_H, 0x9090A0);
         } finally {
             GL11.glPopAttrib();
             GL11.glPopMatrix();

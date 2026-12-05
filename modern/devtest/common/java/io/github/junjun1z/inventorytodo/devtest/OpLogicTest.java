@@ -514,6 +514,12 @@ final class OpLogicTest {
         check("opcheck: nothing", OpCommands.run(s, "console", "opcheck oplist Check text \"nope\"") == 0, null);
         check("opcheck on a personal list", OpCommands.run(s, "console", "opcheck Alex text \"own note\"") == 1, null);
         check("opcheck changes nothing", rowsOf(s, "Check").size() == 3, null);
+        OpCommands.run(s, "console", "opadd oplistfor Quest- @a text \"Q1\" silent");
+        check("opcheck with several lists = lists with a match", OpCommands.run(s, "console", "opcheck oplistfor Quest- @a text \"Q1\"") == 4, null);
+        OpCommands.run(s, "console", "opremove oplistfor Quest- Alex text \"Q1\" silent");
+        check("opcheck: one list without a match", OpCommands.run(s, "console", "opcheck oplistfor Quest- @a text \"Q1\"") == 3, null);
+        OpCommands.run(s, "console", "opadd oplistfor Quest- Steve text \"Q1\" silent");
+        check("opcheck with one player = matching rows", OpCommands.run(s, "console", "opcheck oplistfor Quest- Steve text \"Q1\"") == 2, null);
 
         // ---- opswitch
         h.inbox.clear();
@@ -553,6 +559,31 @@ final class OpLogicTest {
         check("panel: OP disbands a shared list", s.idByName("SteveB") == null, null);
         s.onMessage(op, m("disband", "list", check));
         check("panel: OP disbands an oplist", s.idByName("Check2") == null, null);
+
+        // ---- OPs see every oplist (also without being a member)
+        h.inbox.clear();
+        s.onMessage(steve, m("allop", "on", true));
+        check("show all oplists: refused for a non-OP", h.countType(steve, "list") == 0 && h.gotMsg(steve, "inventorytodo.op.no_permission"), null);
+        s.onMessage(op, m("allop", "on", true));
+        boolean got = false;
+        for (JsonObject o : h.inbox.get(op)) if ("list".equals(Proto.str(o, "t", "")) && qa.equals(Proto.str(Proto.obj(o, "list"), "id", ""))) got = true;
+        check("show all oplists: an OP gets lists they are not in", got && !s.devHasMember(qa, op), null);
+        JsonArray vadd = new JsonArray();
+        JsonObject vo = new JsonObject();
+        vo.addProperty("op", "add");
+        vo.add("row", row("v1", "from the OP", null, 0, false, false));
+        vadd.add(vo);
+        int rowsBefore = Proto.arr(s.state(qa), "rows")
+            .size();
+        s.onMessage(op, m("ops", "list", qa, "ops", vadd));
+        check("show all oplists: the OP edits without joining", Proto.arr(s.state(qa), "rows")
+            .size() == rowsBefore + 1 && !s.devHasMember(qa, op), null);
+        h.inbox.clear();
+        OpCommands.run(s, "console", "opadd oplistfor Quest- Alex text \"Q2\" silent");
+        check("show all oplists: the OP gets updates", h.last(op, "list") != null, null);
+        s.onMessage(op, m("allop", "on", false));
+        JsonObject vr = h.last(op, "removed");
+        check("show all oplists off: lists removed silently", vr != null && "view_off".equals(Proto.str(vr, "reason", "")), vr);
 
         // ---- personal lists off, text settings
         h.inbox.clear();

@@ -50,8 +50,10 @@ public final class ShareClient {
 
         public final String id;
         public String name = "", owner = "";
-        /** Made by an OP: no owner, members cannot leave or invite */
+        /** An oplist (made by an OP): no owner, only OPs change its members */
         public boolean managed;
+        /** Made by "oplist createfor": the prefix used and the player it was made for (else null) */
+        public String prefix, forName;
         public final List<Member> members = new ArrayList<>();
         /** Rows shown by the panel (updated in place) */
         public final List<TodoEntry> rows = new ArrayList<>();
@@ -60,6 +62,8 @@ public final class ShareClient {
         final List<String> serverOrder = new ArrayList<>();
         /** row id -> player -> count (online members, as the server sums them) */
         final Map<String, Map<String, Integer>> counts = new HashMap<>();
+        /** New rows arrived while another list was shown ("!" on its tab) */
+        public boolean unseen;
 
         SharedList(String id) {
             this.id = id;
@@ -125,6 +129,8 @@ public final class ShareClient {
     private final List<Invite> invites = new ArrayList<>();
     private final Map<String, Received> received = new LinkedHashMap<>();
     private String switchToName, switchToId;
+    /** Last list shown in the Shared and the Server tab (panel tabs) */
+    private String lastShared, lastServer;
     private final Map<String, Integer> sentCounts = new HashMap<>();
     private long lastCountsSent;
     private final Map<String, Boolean> doneState = new HashMap<>();
@@ -208,6 +214,11 @@ public final class ShareClient {
         doneState.clear();
         switchToName = null;
         switchToId = null;
+        lastShared = null;
+        emptyShared = false;
+        showAllOplists = false;
+        personalUnseen = false;
+        lastServer = null;
         chat.clear();
         Core.store()
             .showPersonal();
@@ -251,6 +262,7 @@ public final class ShareClient {
             Core.recount(mc.openScreen());
             removeDoneOpRows();
             syncPersonal();
+            leavePersonalIfOff();
         }
         if (lists.isEmpty()) return;
         if (ticks % 20 == 0 && !serverHasMod) Core.recount(mc.openScreen());
@@ -349,9 +361,127 @@ public final class ShareClient {
     public void switchTo(String id) {
         TodoStore store = Core.store();
         SharedList l = list(id);
-        if (l == null) store.showPersonal();
-        else store.showShared(l.id, l.rows);
+        if (l == null) {
+            store.showPersonal();
+            personalUnseen = false;
+        } else {
+            l.unseen = false;
+            store.showShared(l.id, l.rows);
+            if (l.managed) lastServer = l.id;
+            else lastShared = l.id;
+        }
         Core.recount(mc().openScreen());
+    }
+
+    // ---- list types and panel tabs
+
+    public static final int TAB_MINE = 0, TAB_SHARED = 1, TAB_SERVER = 2;
+
+    /** Lists of one type: oplists (managed) or normal shared lists, in the server's order */
+    public List<SharedList> listsOfType(boolean managed) {
+        List<SharedList> out = new ArrayList<>();
+        for (SharedList l : lists.values()) if (l.managed == managed) out.add(l);
+        return out;
+    }
+
+    /** The server turned personal lists off (the Mine tab is hidden, the data is kept) */
+    public boolean personalOff() {
+        return serverHasMod && !serverCfg.personalList;
+    }
+
+    /** The Mine tab is shown */
+    public boolean mineTab() {
+        return !personalOff();
+    }
+
+    /** First tab that is shown, or -1 when there is none */
+    public int firstTab() {
+        if (mineTab()) return TAB_MINE;
+        if (sharedTab()) return TAB_SHARED;
+        if (serverTab()) return TAB_SERVER;
+        return -1;
+    }
+
+    /** The panel shows the empty Shared tab (no shared list yet): not a personal list to leave */
+    public boolean emptyShared;
+    /** OP option: every oplist of the server is sent (lists I am not in are "viewer" lists) */
+    private boolean showAllOplists;
+    /** An OP added rows to the personal list while another list was shown */
+    public boolean personalUnseen;
+
+    /** An oplist I see only as an OP (not a member) */
+    public boolean viewer(SharedList l) {
+        Mc mc = mc();
+        return l != null && l.managed && mc != null && !l.hasMember(mc.playerName());
+    }
+
+    /** "!" on a tab: a list of it got new rows since it was shown last */
+    public boolean tabUnseen(int tab) {
+        if (tab == TAB_MINE) return personalUnseen;
+        for (SharedList l : listsOfType(tab == TAB_SERVER)) if (l.unseen) return true;
+        return false;
+    }
+
+    /** The oplist forced on the HUD (hudForceServerList): the one last chosen in the Server tab, else my first */
+    public SharedList hudServerList() {
+        return tabList(TAB_SERVER);
+    }
+
+    /** Personal lists off and the personal list shown: show a list of another tab instead */
+    private void leavePersonalIfOff() {
+        if (!personalOff() || active() != null || (emptyShared && sharedTab())) return;
+        SharedList l = sharedTab() ? tabList(TAB_SHARED) : null;
+        if (l == null) l = tabList(TAB_SERVER);
+        if (l != null) switchTo(l.id);
+    }
+
+    /** The Shared tab: the server has the mod and shared lists are on (also without any list yet) */
+    public boolean sharedTab() {
+        return available();
+    }
+
+    /** The Server tab: I am in at least one oplist */
+    public boolean serverTab() {
+        if (!serverHasMod) return false;
+        for (SharedList l : lists.values()) if (l.managed) return true;
+        return false;
+    }
+
+    /** Tab of the list shown */
+    public int tabShown() {
+        SharedList l = active();
+        return l == null ? TAB_MINE : l.managed ? TAB_SERVER : TAB_SHARED;
+    }
+
+    /** List a tab shows when clicked: the one shown there last, else the first; null if the tab has none */
+    public SharedList tabList(int tab) {
+        if (tab == TAB_MINE) return null;
+        boolean managed = tab == TAB_SERVER;
+        SharedList last = list(managed ? lastServer : lastShared);
+        if (last != null && last.managed == managed) return last;
+        List<SharedList> l = listsOfType(managed);
+        for (SharedList x : l) if (!viewer(x)) return x;
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Tab name: the server's text if an OP set one, else the translated default */
+    public String tabName(int tab) {
+        String set = tab == TAB_MINE ? serverCfg.tabNameMine
+            : tab == TAB_SHARED ? serverCfg.tabNameShared : serverCfg.tabNameServer;
+        if (serverHasMod && set != null && !set.isEmpty()) return set;
+        return tr(
+            tab == TAB_MINE ? "inventorytodo.tab.mine"
+                : tab == TAB_SHARED ? "inventorytodo.tab.shared" : "inventorytodo.tab.server");
+    }
+
+    /** The oplist made for me by createfor with this prefix, or null */
+    public SharedList forList(String prefix) {
+        String me = me();
+        for (SharedList l : lists.values()) if (l.managed && l.prefix != null
+            && l.prefix.equalsIgnoreCase(prefix)
+            && me != null
+            && me.equalsIgnoreCase(l.forName)) return l;
+        return null;
     }
 
     // =====================================================================
@@ -405,7 +535,10 @@ public final class ShareClient {
                     break;
                 case "switch": {
                     String id = Proto.str(m, "list", "");
-                    if (lists.containsKey(id)) switchTo(id);
+                    if (Proto.bool(m, "personal", false)) {
+                        switchToId = null;
+                        switchTo(null);
+                    } else if (lists.containsKey(id)) switchTo(id);
                     else switchToId = id;
                     break;
                 }
@@ -441,6 +574,21 @@ public final class ShareClient {
         n.apply(c);
         serverCfg = n;
         op = Proto.bool(c, "op", false);
+        if (!enabled) {
+            // shared lists turned off: only oplists stay (the server sends the others again when they are on)
+            Iterator<SharedList> it = lists.values()
+                .iterator();
+            while (it.hasNext()) {
+                SharedList l = it.next();
+                if (l.managed) continue;
+                if (l.id.equals(
+                    Core.store()
+                        .sharedId()))
+                    switchTo(null);
+                it.remove();
+            }
+        }
+        leavePersonalIfOff();
     }
 
     /** Translates a server message; arguments like "@@key|a|b" are translated too */
@@ -462,6 +610,8 @@ public final class ShareClient {
         l.name = Proto.str(o, "name", "?");
         l.owner = Proto.str(o, "owner", "");
         l.managed = Proto.bool(o, "managed", false);
+        l.prefix = Proto.str(o, "prefix", null);
+        l.forName = Proto.str(o, "for", null);
         l.members.clear();
         for (JsonElement el : Proto.arr(o, "members")) {
             JsonObject mo = el.getAsJsonObject();
@@ -471,7 +621,14 @@ public final class ShareClient {
                     Proto.bool(mo, "online", false),
                     Proto.bool(mo, "owner", false)));
         }
+        java.util.Set<String> before = new java.util.HashSet<>(l.serverOrder);
         applyRows(l, Proto.arr(o, "rows"));
+        if (!l.id.equals(
+            Core.store()
+                .sharedId())
+            && !viewer(l)) {
+            for (String rid : l.serverOrder) if (!before.contains(rid)) l.unseen = true;
+        }
         if (switchToName != null && switchToName.equalsIgnoreCase(l.name)) {
             switchToName = null;
             switchTo(l.id);
@@ -481,6 +638,7 @@ public final class ShareClient {
             switchTo(l.id);
         }
         updateHave(l, !fresh);
+        leavePersonalIfOff();
     }
 
     /** Server rows -> panel rows, in place: rows keep their objects (by id) so an open editor stays on its row */
@@ -537,7 +695,9 @@ public final class ShareClient {
             Core.store()
                 .sharedId()))
             switchTo(null);
+        leavePersonalIfOff();
         String reason = Proto.str(m, "reason", "left");
+        if ("view_off".equals(reason)) return; // an OP hid the oplists they are not in
         say("§e" + tr("inventorytodo.share.removed." + reason, name));
     }
 
@@ -805,6 +965,23 @@ public final class ShareClient {
         simple("invite", listId, "player", player);
     }
 
+    /** OP: adds a player without asking (the server checks the permission) */
+    public void addMember(String listId, String player) {
+        simple("add", listId, "player", player);
+    }
+
+    /** OP: show every oplist of the server (also those I am not a member of) */
+    public void setShowAllOplists(boolean on) {
+        showAllOplists = on;
+        JsonObject m = Proto.msg("allop");
+        m.addProperty("on", on);
+        send(m);
+    }
+
+    public boolean showAllOplists() {
+        return showAllOplists;
+    }
+
     public void kick(String listId, String player) {
         simple("kick", listId, "player", player);
     }
@@ -1003,6 +1180,7 @@ public final class ShareClient {
     private void personalAdd(JsonArray rows) {
         TodoStore store = Core.store();
         store.ensureLoaded();
+        if (store.sharedId() != null && rows.size() > 0) personalUnseen = true;
         for (JsonElement el : rows) {
             if (!el.isJsonObject()) continue;
             JsonObject o = el.getAsJsonObject();

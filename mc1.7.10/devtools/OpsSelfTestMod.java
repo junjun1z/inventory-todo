@@ -273,6 +273,10 @@ public class OpsSelfTestMod {
                 serverPlayer().inventoryContainer.detectAndSendChanges();
             });
             for (String c : new String[] { "time set 1000", "weather clear", "gamerule doDaylightCycle false" }) cmd(c);
+            for (String c : new String[] { "personalList true", "hudForceServerList false", "tabNameServer default", "sharedLists true" })
+                cmd("invtodo opconfig " + c);
+            TodoConfig.hudSource = "CURRENT";
+            TodoConfig.hudPins.clear();
             return true;
         });
         add("server mod", 20, () -> {
@@ -423,34 +427,139 @@ public class OpsSelfTestMod {
             return true;
         });
         add("createfor", 60, () -> {
-            cmd("invtodo opshare createfor @a Quest-");
+            cmd("invtodo oplist createfor @a Quest-");
             return true;
         });
         add("createfor: switched", 10, () -> {
             ShareClient.SharedList l = sc().active();
             if ((l == null || !l.name.startsWith("Quest-")) && stepTicks < 100) return false;
-            check(
-                "createfor: the player's own list is shown",
-                l != null && l.name.equals(
-                    "Quest-" + Core.mc()
-                        .playerName()),
-                l == null ? null : l.name);
-            check("server-managed list", l != null && l.managed, null);
-            cmd("invtodo opadd @a item minecraft:emerald 2");
+            check("createfor: the player's own list is shown", l != null && l.name.equals("Quest-" + Core.mc().playerName()), l == null ? null : l.name);
+            check("server list (no owner)", l != null && l.managed && "Quest-".equals(l.prefix), null);
+            cmd("invtodo opadd oplistfor Quest- @a item minecraft:emerald 2");
+            cmd("invtodo opadd @a text \"Personal row\" silent");
             return true;
         });
         add("createfor: row", 10, () -> {
             ShareClient.SharedList l = sc().active();
             boolean has = false;
-            if (l != null)
-                for (TodoEntry e : l.rows) if (e.item != null && "minecraft:emerald".equals(id(e)) && e.op) has = true;
-            if (!has && stepTicks < 100) return false;
-            check("player target -> their createfor list", has, rows());
+            if (l != null) for (TodoEntry e : l.rows) if (e.item != null && "minecraft:emerald".equals(id(e)) && e.op) has = true;
+            if ((!has || row("Personal row") == null) && stepTicks < 100) return false;
+            check("oplistfor target -> the player's list of that prefix", has, rows());
+            check("player target -> always the personal list", row("Personal row") != null, null);
+            Commands.run("sharelist create Base");
+            return true;
+        });
+        add("tabs", 10, () -> {
+            if (sc().listsOfType(false).isEmpty() && stepTicks < 100) return false;
+            check("tabs: Mine, Shared and Server shown", sc().mineTab() && sc().sharedTab() && sc().serverTab(), null);
+            ShareClient.SharedList q = sc().byName("Quest-" + Core.mc().playerName());
+            if (q != null) sc().switchTo(q.id);
             return openInventory();
         });
-        add("createfor: screenshot", 10, () -> {
-            shot("ops17_createfor");
+        add("tabs: screenshot", 10, () -> {
+            if (stepTicks < 5) return false;
+            shot("ops17_tabs");
+            return true;
+        });
+        add("tabs: picker", 10, () -> {
+            Method m = TodoPanel.class.getDeclaredMethod("pickerMenu", int.class, int.class, int.class);
+            m.setAccessible(true);
+            java.lang.reflect.Field fx = TodoPanel.class.getDeclaredField("px"), fy = TodoPanel.class.getDeclaredField("py");
+            fx.setAccessible(true);
+            fy.setAccessible(true);
+            m.invoke(TodoPanel.INSTANCE, ShareClient.TAB_SHARED, fx.getInt(TodoPanel.INSTANCE) + 40, fy.getInt(TodoPanel.INSTANCE) + 24);
+            return true;
+        });
+        add("tabs: picker screenshot", 10, () -> {
+            if (stepTicks < 3) return false;
+            shot("ops17_tabs_picker");
             mc().displayGuiScreen(null);
+            cmd("invtodo opswitch @a personal");
+            return true;
+        });
+        add("opswitch personal", 10, () -> {
+            if (sc().active() != null && stepTicks < 100) return false;
+            check("opswitch personal", sc().active() == null, null);
+            cmd("invtodo opadd oplistfor Quest- @a text \"Talk to the guide\" silent");
+            return true;
+        });
+        add("unseen", 10, () -> {
+            if (!sc().tabUnseen(ShareClient.TAB_SERVER) && stepTicks < 100) return false;
+            check("new rows in a list not shown: ! on its tab", sc().tabUnseen(ShareClient.TAB_SERVER), null);
+            return openInventory();
+        });
+        add("unseen: screenshot", 10, () -> {
+            if (stepTicks < 5) return false;
+            shot("ops17_tabs_unseen");
+            mc().displayGuiScreen(null);
+            cmd("invtodo opswitch @a oplistfor Quest- silent");
+            return true;
+        });
+        add("opswitch oplistfor", 10, () -> {
+            ShareClient.SharedList l = sc().active();
+            if ((l == null || !l.managed) && stepTicks < 100) return false;
+            check("opswitch oplistfor", l != null && l.managed && !sc().tabUnseen(ShareClient.TAB_SERVER), null);
+            cmd("invtodo opconfig tabNameServer Quests");
+            return true;
+        });
+        add("tab name", 10, () -> {
+            if (!"Quests".equals(sc().tabName(ShareClient.TAB_SERVER)) && stepTicks < 100) return false;
+            check("tab name set by the server", "Quests".equals(sc().tabName(ShareClient.TAB_SERVER)), sc().tabName(ShareClient.TAB_SERVER));
+            cmd("invtodo opconfig personalList off");
+            return true;
+        });
+        add("personalList off", 10, () -> {
+            if (!sc().personalOff() && stepTicks < 100) return false;
+            check("personalList off: Mine tab hidden", !sc().mineTab(), null);
+            sc().switchTo(null);
+            return true;
+        });
+        add("personalList off: leaves the personal list", 10, () -> {
+            if (sc().active() == null && stepTicks < 40) return false;
+            check("personalList off: another tab is shown", sc().active() != null, null);
+            int before = store().personal.size();
+            Commands.run("add text \"blocked\"");
+            check("personalList off: no rows added to the personal list", store().personal.size() == before, null);
+            TodoConfig.hudEnabled = true;
+            TodoConfig.hudSource = "PINNED";
+            TodoConfig.hudPins.add(new TodoConfig.Pin("personal", "Mine"));
+            ShareClient.SharedList base = sc().byName("Base");
+            if (base != null) TodoConfig.hudPins.add(new TodoConfig.Pin(base.id, base.name));
+            check("personalList off: personal list not on the HUD", !TodoHud.devTitles().toString().contains(sc().tabName(ShareClient.TAB_MINE)),
+                TodoHud.devTitles());
+            cmd("invtodo opconfig personalList on");
+            cmd("invtodo opconfig hudForceServerList on");
+            cmd("invtodo opadd sharelist Base item minecraft:log 32 silent");
+            cmd("invtodo opadd sharelist Base text \"Build the roof\" silent");
+            return true;
+        });
+        add("hud: pins and forced server list", 10, () -> {
+            List<String> t = TodoHud.devTitles();
+            if ((t.size() < 3 || !sc().serverConfig().hudForceServerList) && stepTicks < 100) return false;
+            check("hud: forced server list on top, then the pins", t.size() == 3 && t.get(0).startsWith("Quests: ") && t.get(2).endsWith(": Base"), t);
+            return true;
+        });
+        add("hud: screenshot", 10, () -> {
+            if (stepTicks < 5) return false;
+            shot("ops17_hud_pinned");
+            TodoConfig.hudSource = "CURRENT";
+            ShareClient.SharedList q = sc().byName("Quest-" + Core.mc().playerName());
+            if (q != null) sc().switchTo(q.id);
+            cmd("invtodo opconfig hudForceServerList off");
+            return true;
+        });
+        add("hud: current list with header", 10, () -> {
+            List<String> t = TodoHud.devTitles();
+            if ((t.size() != 1 || sc().serverConfig().hudForceServerList) && stepTicks < 100) return false;
+            check("hud: current list with its header", t.size() == 1 && t.get(0).startsWith("Quests: "), t);
+            return true;
+        });
+        add("hud: header screenshot", 10, () -> {
+            if (stepTicks < 5) return false;
+            shot("ops17_hud_header");
+            TodoConfig.hudEnabled = false;
+            TodoConfig.hudPins.clear();
+            cmd("invtodo opconfig tabNameServer default");
             return true;
         });
         add("opconfig screen", 20, () -> {
@@ -515,6 +624,43 @@ public class OpsSelfTestMod {
             if (!sc().isOp() || ss == null) return true;
             if (sc().serverConfig().playersCanDeleteOpRows && stepTicks < 100) return false;
             check("reset of a checkbox row", !sc().serverConfig().playersCanDeleteOpRows, null);
+            ss.scrollTo("hudForceServerList");
+            return true;
+        });
+        add("opconfig screen: text field", 10, () -> {
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            if (!sc().isOp() || ss == null) return true;
+            if (ss.field("tabNameServer") == null) {
+                if (stepTicks < 20) return false;
+                check("settings screen has a text field for tab names", false, ss.areaIds());
+                return true;
+            }
+            ss.focusField("tabNameServer");
+            ss.field("tabNameServer").setText("");
+            for (char ch : "Quests".toCharArray()) ss.typed(ch);
+            ss.key(Keys.ENTER);
+            return true;
+        });
+        add("opconfig screen: text set", 10, () -> {
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            if (!sc().isOp() || ss == null) return true;
+            if (!"Quests".equals(sc().serverConfig().tabNameServer) && stepTicks < 100) return false;
+            check("settings screen text field sets a tab name", "Quests".equals(sc().serverConfig().tabNameServer), sc().serverConfig().tabNameServer);
+            return true;
+        });
+        add("opconfig screen: text screenshot", 10, () -> {
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            if (!sc().isOp() || ss == null) return true;
+            if (stepTicks < 5) return false;
+            shot("ops17_settings_text");
+            check("reset of a text row", ss.press("reset:tabNameServer"), ss.areaIds());
+            return true;
+        });
+        add("opconfig screen: done", 10, () -> {
+            ServerSettingsScreen ss = ServerSettingsScreen.current;
+            if (!sc().isOp() || ss == null) return true;
+            if (!sc().serverConfig().tabNameServer.isEmpty() && stepTicks < 100) return false;
+            check("text reset = default", sc().serverConfig().tabNameServer.isEmpty(), null);
             check("Done pressed", ss.press("done"), null);
             return true;
         });
@@ -527,7 +673,7 @@ public class OpsSelfTestMod {
         });
         add("cleanup", 40, () -> {
             for (ShareClient.SharedList l : new ArrayList<>(sc().lists()))
-                cmd("invtodo opshare disband \"" + l.name + "\"");
+                cmd("invtodo oplist disband \"" + l.name + "\"");
             cmd("invtodo opclear @a silent");
             return true;
         });

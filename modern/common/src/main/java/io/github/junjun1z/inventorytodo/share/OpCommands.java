@@ -445,15 +445,19 @@ public final class OpCommands {
         if (!kind.equals("item") && !kind.equals("text")) throw new Fail("inventorytodo.share.cmd.usage", "/invtodo " + usage);
         Match m = match(c, kind, c.next("opcheck <target> " + kind + (kind.equals("text") ? " \"<text>\"" : " <id>")));
         Opts o = opts(c, false, kind.equals("item"), true);
-        int total = 0;
+        // one target: matching rows; several (a selector): how many of them have at least one match
+        int total = 0, with = 0;
         for (ShareServer.Target t : targets) {
             int n = 0;
             for (ShareServer.Row r : t.rows())
                 if (m.matches(c, r) && (o.number < 0 || r.target == o.number) && (!o.done || t.done(r))) n++;
             c.out.info(o.done ? "inventorytodo.op.check.done" : "inventorytodo.op.check.rows", String.valueOf(n), t.label());
             total += n;
+            if (n > 0) with++;
         }
-        return total;
+        if (targets.size() <= 1) return total;
+        c.out.info("inventorytodo.op.check.lists", String.valueOf(with), String.valueOf(targets.size()));
+        return with;
     }
 
     private static int addTo(Ctx c, ShareServer.Target t, List<ShareServer.Row> fresh, Opts o) {

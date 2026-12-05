@@ -584,6 +584,7 @@ public final class ShareServer {
         personal.remove(p);
         personalIn.remove(p);
         firstSeen.remove(p);
+        opViewers.remove(p);
         if (!wasModded) return;
         for (SList l : listsOf(p)) {
             sendList(l);
@@ -621,6 +622,40 @@ public final class ShareServer {
         List<SList> out = new ArrayList<>();
         for (SList l : lists.values()) if (l.members.containsKey(p)) out.add(l);
         return out;
+    }
+
+    /** OPs who asked to see every oplist (also those they are not a member of) */
+    private final Set<UUID> opViewers = new HashSet<>();
+
+    /** OPs viewing a list without being a member (only oplists) */
+    private List<UUID> viewers(SList l) {
+        List<UUID> out = new ArrayList<>();
+        if (!l.managed()) return out;
+        for (UUID u : opViewers) if (!l.members.containsKey(u) && modded.containsKey(u) && isOp(u)) out.add(u);
+        return out;
+    }
+
+    private boolean viewer(UUID p, SList l) {
+        return l.managed() && opViewers.contains(p) && !l.members.containsKey(p) && isOp(p);
+    }
+
+    /** "allop": an OP shows (or hides) every oplist of the server in the Server tab */
+    private void allOplists(UUID p, boolean on) {
+        if (on && !isOp(p)) {
+            tellColor(p, "c", "inventorytodo.op.no_permission");
+            return;
+        }
+        if (on) opViewers.add(p);
+        else opViewers.remove(p);
+        for (SList l : lists.values()) {
+            if (!l.managed() || l.members.containsKey(p)) continue;
+            if (on) {
+                JsonObject m = Proto.msg("list");
+                m.add("list", listJson(l));
+                send(p, m);
+                send(p, countsJson(l));
+            } else removedFor(p, l, "view_off");
+        }
     }
 
     /** Oplists always work; normal shared lists only while sharedLists is on */
@@ -713,6 +748,9 @@ public final class ShareServer {
                     break;
                 case "add":
                     addMember(p, m);
+                    break;
+                case "allop":
+                    allOplists(p, Proto.bool(m, "on", false));
                     break;
                 default:
                     break;
@@ -827,7 +865,7 @@ public final class ShareServer {
 
     private SList memberList(UUID p, JsonObject m) {
         SList l = lists.get(Proto.str(m, "list", ""));
-        if (l == null || !l.members.containsKey(p) || !visible(l)) return null;
+        if (l == null || !(l.members.containsKey(p) || viewer(p, l)) || !visible(l)) return null;
         return l;
     }
 
@@ -1213,6 +1251,8 @@ public final class ShareServer {
     private void disband(UUID p, JsonObject m) {
         SList l = ownedList(p, m);
         if (l == null) return;
+        for (UUID u : viewers(l)) if (!u.equals(p)) removedFor(u, l, "view_off");
+        if (!l.members.containsKey(p)) removedFor(p, l, "disbanded_self");
         lists.remove(l.id);
         dirty = true;
         for (UUID u : new ArrayList<>(l.members.keySet()))
@@ -1529,9 +1569,11 @@ public final class ShareServer {
     }
 
     void opDisband(SList l) {
+        List<UUID> view = viewers(l);
         lists.remove(l.id);
         dirty = true;
         for (UUID u : new ArrayList<>(l.members.keySet())) removedFor(u, l, "disbanded_admin");
+        for (UUID u : view) removedFor(u, l, "view_off");
     }
 
     /** Renames any list (OP); the members are told */
@@ -1651,6 +1693,7 @@ public final class ShareServer {
         JsonObject m = Proto.msg("list");
         m.add("list", listJson(l));
         for (UUID u : l.members.keySet()) send(u, m);
+        for (UUID u : viewers(l)) send(u, m);
     }
 
     /** Per row: online members' counts */
@@ -1676,6 +1719,7 @@ public final class ShareServer {
         if (!visible(l)) return;
         JsonObject m = countsJson(l);
         for (UUID u : l.members.keySet()) send(u, m);
+        for (UUID u : viewers(l)) send(u, m);
     }
 
     private void sendPlayers() {

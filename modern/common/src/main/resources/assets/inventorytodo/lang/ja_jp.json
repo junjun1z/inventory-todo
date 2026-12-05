@@ -403,6 +403,8 @@
   "inventorytodo.op.setting.tabNameShared.desc": "空欄: 各言語の既定の名前。文字を入れると全員にその文字で表示（最大 12 文字）",
   "inventorytodo.op.setting.tabNameServer": "「サーバー」タブの名前",
   "inventorytodo.op.setting.tabNameServer.desc": "空欄: 各言語の既定の名前。文字を入れると全員にその文字で表示（最大 12 文字。例: クエスト）",
+  "inventorytodo.tab.show_all": "サーバーの全リストを表示（OP）",
+  "inventorytodo.op.check.lists": "%2$s 件中 %1$s 件が一致",
   "inventorytodo.config.hudSource": "HUD の表示内容",
   "inventorytodo.hud_source.current": "表示中のリスト",
   "inventorytodo.hud_source.pinned": "ピン留めしたリスト",

@@ -37,6 +37,46 @@ public final class TodoConfig {
     public static int hudOffsetX = 4;
     public static int hudOffsetY = 4;
     public static int hudMaxRows = 6;
+    /** HUD shows the list on screen (CURRENT) or the pinned lists stacked (PINNED) */
+    public static String hudSource = "CURRENT";
+    /** Lists pinned to the HUD, in order */
+    public static final List<Pin> hudPins = new ArrayList<>();
+
+    /** A list pinned to the HUD: "personal" or a shared/server list id, with its own limits */
+    public static final class Pin {
+
+        public final String id;
+        public String name;
+        public int maxRows = 6;
+        public boolean hideDone = true;
+
+        public Pin(String id, String name) {
+            this.id = id;
+            this.name = name == null ? "" : name;
+        }
+
+        String ser() {
+            return id + "	" + name.replace('	', ' ') + "	" + maxRows + "	" + hideDone;
+        }
+
+        static Pin parse(String s) {
+            String[] p = s.split("	", -1);
+            if (p.length < 1 || p[0].trim()
+                .isEmpty()) return null;
+            Pin pin = new Pin(p[0].trim(), p.length > 1 ? p[1] : "");
+            try {
+                if (p.length > 2) pin.maxRows = Math.max(1, Math.min(30, Integer.parseInt(p[2].trim())));
+            } catch (NumberFormatException ignored) {}
+            if (p.length > 3) pin.hideDone = !"false".equalsIgnoreCase(p[3].trim());
+            return pin;
+        }
+    }
+
+    public static Pin pin(String id) {
+        for (Pin p : hudPins) if (p.id.equals(id)) return p;
+        return null;
+    }
+
     /** Also count items inside the container that is currently open (chests etc.) */
     public static boolean countOpenContainer = true;
     /** WORLD = one list per world/server, GLOBAL = one list shared everywhere */
@@ -112,6 +152,22 @@ public final class TodoConfig {
         hudOffsetY = cfg.get(CATEGORY, "hudOffsetY", 4, "HUD distance from the screen edge (vertical)", 0, 2000)
             .getInt();
         hudMaxRows = prop(cfg.get(CATEGORY, "hudMaxRows", 6, "Maximum rows on the HUD", 1, 30), "hudMaxRows").getInt();
+        hudSource = prop(
+            cfg.get(
+                CATEGORY,
+                "hudSource",
+                "CURRENT",
+                "CURRENT = the HUD shows the list shown in the panel, PINNED = the pinned lists stacked",
+                new String[] { "CURRENT", "PINNED" }),
+            "hudSource").getString();
+        Property pins = cfg
+            .get(CATEGORY, "hudPins", new String[0], "Lists pinned to the HUD (set in the panel settings)");
+        pins.setShowInGui(false);
+        hudPins.clear();
+        for (String ps : pins.getStringList()) {
+            Pin p = ps == null ? null : Pin.parse(ps);
+            if (p != null && pin(p.id) == null) hudPins.add(p);
+        }
         countOpenContainer = prop(
             cfg.get(
                 CATEGORY,
@@ -146,6 +202,19 @@ public final class TodoConfig {
             .set(chatOnSharedDone);
         config.get(CATEGORY, "blockedPlayers", new String[0])
             .set(blocked.toArray(new String[0]));
+        config.save();
+    }
+
+    /** Saves the HUD source and pins after they were changed in the panel */
+    public static void saveHudPins() {
+        if (config == null) return;
+        config.get(CATEGORY, "hudSource", "CURRENT")
+            .set(hudSource);
+        String[] a = new String[hudPins.size()];
+        for (int i = 0; i < a.length; i++) a[i] = hudPins.get(i)
+            .ser();
+        config.get(CATEGORY, "hudPins", new String[0])
+            .set(a);
         config.save();
     }
 

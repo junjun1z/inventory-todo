@@ -18,10 +18,12 @@ import io.github.junjun1z.inventorytodo.share.ShareServer;
 public final class ServerSettingsScreen {
 
     /** Groups and their settings in display order */
-    static final String[][] GROUPS = { { "general", "requireMod", "playersCanEdit", "allowSendRows", "maxChestRows" },
+    static final String[][] GROUPS = {
+        { "general", "requireMod", "playersCanEdit", "personalList", "sharedLists", "allowSendRows", "maxChestRows" },
         { "oprows", "playersCanDeleteOpRows", "playersCanEditOpRows", "opRowsManualDone", "deleteDoneOpRows",
             "autoRemoveDoneOpRows" },
-        { "shared", "sharedLists", "maxListsPerPlayer", "maxRowsPerList" } };
+        { "shared", "maxListsPerPlayer", "maxRowsPerList" },
+        { "display", "hudForceServerList", "tabNameMine", "tabNameShared", "tabNameServer" } };
 
     private static final int M = 4;
     private static final int MAX_W = 420;
@@ -106,7 +108,13 @@ public final class ServerSettingsScreen {
             flash(tr("inventorytodo.op.settings.noop"), false);
             return false;
         }
-        if (!ShareServer.Config.isBool(key)) {
+        if (ShareServer.Config.isText(key)) {
+            v = ShareServer.Config.cleanText(v);
+            if (v.codePointCount(0, v.length()) > ShareServer.Config.MAX_TAB) {
+                flash(tr("inventorytodo.op.config.too_long", ShareServer.Config.MAX_TAB), false);
+                return false;
+            }
+        } else if (!ShareServer.Config.isBool(key)) {
             int n;
             try {
                 n = Integer.parseInt(v.trim());
@@ -122,7 +130,9 @@ public final class ServerSettingsScreen {
         }
         if (v.equals(value(key))) return true;
         pending.put(key, new Object[] { v, System.currentTimeMillis() });
-        share().sendCommand("opconfig " + key + " " + v);
+        String arg = ShareServer.Config.isText(key) ? "\"" + v.replace("\\", "\\\\")
+            .replace("\"", "\\\"") + "\"" : v;
+        share().sendCommand("opconfig " + key + " " + arg);
         return true;
     }
 
@@ -160,6 +170,8 @@ public final class ServerSettingsScreen {
     }
 
     private static String shown(String key, String v) {
+        if (ShareServer.Config.isText(key))
+            return v == null || v.isEmpty() ? tr("inventorytodo.op.settings.default_name") : v;
         return ShareServer.Config.isBool(key)
             ? tr(Boolean.parseBoolean(v) ? "inventorytodo.state.on" : "inventorytodo.state.off")
             : v;
@@ -184,7 +196,9 @@ public final class ServerSettingsScreen {
             if (e.getValue() != f) continue;
             String t = f.getText()
                 .trim();
-            if (t.isEmpty()) f.setText(value(e.getKey()));
+            if (ShareServer.Config.isText(e.getKey())) {
+                if (!setValue(e.getKey(), t)) f.setText(value(e.getKey()));
+            } else if (t.isEmpty()) f.setText(value(e.getKey()));
             else if (!setValue(e.getKey(), t)) f.setText(value(e.getKey()));
             return;
         }
@@ -267,6 +281,18 @@ public final class ServerSettingsScreen {
 
     public TextField field(String key) {
         return fields.get(key);
+    }
+
+    /** Scrolls so that a setting is the first row shown (self-test, screenshots) */
+    public void scrollTo(String key) {
+        int i = 0;
+        for (String[] grp : GROUPS) {
+            i++;
+            for (int k = 1; k < grp.length; k++, i++) if (grp[k].equals(key)) {
+                scroll = Math.max(0, i - 1);
+                return;
+            }
+        }
     }
 
     public void focusField(String key) {
@@ -472,35 +498,42 @@ public final class ServerSettingsScreen {
                 setValue(k, String.valueOf(!on));
             });
         } else {
+            boolean text = ShareServer.Config.isText(k);
             TextField f = fields.get(k);
             if (f == null) {
-                f = new TextField(48, 5, true);
+                f = text ? new TextField(84, ShareServer.Config.MAX_TAB, false) : new TextField(48, 5, true);
                 f.setFocused(false);
                 f.setText(cur);
                 fields.put(k, f);
             }
             if (focused != f && pending.get(k) == null) f.setText(cur);
-            int fw = 48;
+            int fw = text ? 84 : 48;
             vx = right - fw;
             f.x = vx;
             f.y = ry + 1;
             f.width = fw;
             f.height = 11;
             if (edit) {
-                f.draw(g, DEFAULTS.get(k));
+                f.draw(g, text ? defaultTabName(k) : DEFAULTS.get(k));
                 final TextField ff = f;
                 onClick("val:" + k, vx - 1, ry, vx + fw + 1, ry + SROW, () -> {
                     setFocus(ff);
                     ff.click(g, mx);
                 });
                 if (hover(vx, ry, vx + fw, ry + SROW)) {
-                    int[] rg = ShareServer.Config.range(k);
-                    tooltip(
+                    if (text) tooltip(
                         listOf(
-                            tr("inventorytodo.op.settings.range", rg[0], rg[1]),
-                            "§7" + tr("inventorytodo.op.settings.enter")));
+                            tr("inventorytodo.op.settings.text_hint", ShareServer.Config.MAX_TAB),
+                            "§7" + tr("inventorytodo.op.settings.enter_text")));
+                    else {
+                        int[] rg = ShareServer.Config.range(k);
+                        tooltip(
+                            listOf(
+                                tr("inventorytodo.op.settings.range", rg[0], rg[1]),
+                                "§7" + tr("inventorytodo.op.settings.enter")));
+                    }
                 }
-            } else text(cur, vx + 4, ry + 3, fw, 0xFF909090);
+            } else text(text ? shown(k, cur) : cur, vx + 4, ry + 3, fw, 0xFF909090);
         }
         int labelX = x0 + 12;
         text((edit ? "§f" : "§7") + label(k), labelX, ry + 3, vx - labelX - 6, 0xFFFFFFFF);
@@ -513,6 +546,13 @@ public final class ServerSettingsScreen {
             t.add("§8/invtodo opconfig " + k);
             tooltip(t);
         }
+    }
+
+    /** Translated default of a tab name setting (shown greyed in the empty field) */
+    private static String defaultTabName(String key) {
+        return tr(
+            key.equals("tabNameMine") ? "inventorytodo.tab.mine"
+                : key.equals("tabNameShared") ? "inventorytodo.tab.shared" : "inventorytodo.tab.server");
     }
 
     private static List<String> listOf(String... s) {

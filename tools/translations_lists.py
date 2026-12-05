@@ -187,6 +187,11 @@ NEW = [
      "Vacío: nombre traducido. Texto: se muestra igual a todos (máx. 12 caracteres, p. ej. Misiones)",
      "Vazio: nome traduzido. Texto: mostrado igual para todos (máx. 12 caracteres, ex.: Missões)"),
 
+    ("tab.show_all", "Show all server lists (OP)", "サーバーの全リストを表示（OP）", "显示服务器的所有列表（OP）", "顯示伺服器的所有清單（OP）",
+     "서버의 모든 목록 표시 (OP)", "Показать все списки сервера (OP)", "Alle Serverlisten zeigen (OP)", "Afficher toutes les listes du serveur (OP)",
+     "Mostrar todas las listas del servidor (OP)", "Mostrar todas as listas do servidor (OP)"),
+    ("op.check.lists", "%1$s of %2$s have a match", "%2$s 件中 %1$s 件が一致", "%2$s 个中有 %1$s 个匹配", "%2$s 個中有 %1$s 個符合", "%2$s개 중 %1$s개 일치",
+     "Совпадение у %1$s из %2$s", "%1$s von %2$s haben einen Treffer", "%1$s sur %2$s correspondent", "%1$s de %2$s coinciden", "%1$s de %2$s correspondem"),
     # ---- HUD source and pins (player settings)
     ("config.hudSource", "HUD shows", "HUD の表示内容", "HUD 显示", "HUD 顯示", "HUD 표시 내용", "HUD показывает", "HUD zeigt", "Le HUD affiche",
      "El HUD muestra", "O HUD mostra"),

@@ -296,7 +296,7 @@ public final class TodoPanel {
         if (tabs.isEmpty()) return out;
         int n = tabs.size(), avail = pw - 4 - 2 * (n - 1), need = 0;
         int[] w = new int[n];
-        for (int i = 0; i < n; i++) need += w[i] = textW(tabLabel(tabs.get(i))) + 8;
+        for (int i = 0; i < n; i++) need += w[i] = textW(tabLabel(tabs.get(i))) + 6 + (unseenMark(tabs.get(i)) ? 5 : 0);
         int x = px + 2;
         for (int i = 0; i < n; i++) {
             int bw = need <= avail ? w[i] : Math.max(14, w[i] * avail / Math.max(1, need));
@@ -304,6 +304,11 @@ public final class TodoPanel {
             x += bw + 2;
         }
         return out;
+    }
+
+    /** Red "!" on a tab not shown whose lists got new rows */
+    private boolean unseenMark(int tab) {
+        return tab != viewTab() && share().tabUnseen(tab);
     }
 
     /** Tab text: its name, plus a marker on the shown Shared / Server tab (click again = list picker) */
@@ -1354,7 +1359,8 @@ public final class TodoPanel {
         String active = store.sharedId();
         List<MenuItem> items = new ArrayList<>();
         for (ShareClient.SharedList l : sc.listsOfType(tab == ShareClient.TAB_SERVER)) {
-            String label = (l.id.equals(active) ? "§e> " : "   ") + l.name + " §7(" + l.rows.size() + ")";
+            String label = (l.id.equals(active) ? "§e> " : "   ") + (sc.viewer(l) ? "§8" : "") + l.name + " §7(" + l.rows.size() + ")" + (l.unseen
+                ? " §c!" : "");
             items.add(new MenuItem(label, () -> {
                 share().emptyShared = false;
                 sc.switchTo(l.id);
@@ -1365,6 +1371,8 @@ public final class TodoPanel {
                 items.add(new MenuItem("§a" + tr("inventorytodo.share.menu.invite_from", inv.name, inv.from), () -> sc.reply(inv.list, true)));
             items.add(new MenuItem(tr("inventorytodo.share.menu.new"), () -> newListMenu(null, mx, my)));
         }
+        if (tab == ShareClient.TAB_SERVER && sc.isOp()) items.add(new MenuItem((sc.showAllOplists() ? "§a[x] §f" : "§7[ ] §f") + tr(
+            "inventorytodo.tab.show_all"), () -> sc.setShowAllOplists(!sc.showAllOplists())));
         if (items.isEmpty()) items.add(MenuItem.off(tr("inventorytodo.share.cmd.no_lists")));
         showMenu(items, mx, my);
     }
@@ -1490,8 +1498,8 @@ public final class TodoPanel {
             }));
             items.add(kick);
             items.add(rename);
-            items.add(new MenuItem(tr("inventorytodo.share.menu.leave"), () -> ask(tr("inventorytodo.share.prompt.leave_oplist", l.name), tr(
-                "inventorytodo.share.btn.leave"), () -> sc.leave(l.id))));
+            if (!sc.viewer(l)) items.add(new MenuItem(tr("inventorytodo.share.menu.leave"), () -> ask(tr("inventorytodo.share.prompt.leave_oplist",
+                l.name), tr("inventorytodo.share.btn.leave"), () -> sc.leave(l.id))));
             items.add(disband);
             showMenu(items, mx, my);
             return;
@@ -2449,9 +2457,12 @@ public final class TodoPanel {
                 g.fill(x, y + 2, x + w, y + TABS_H, hover ? 0x30FFFFFF : 0x18FFFFFF);
             } else g.fill(x, y + 2, x + w, y + TABS_H - 1, hover ? C_BTN_HOVER : C_BTN);
             String label = tabLabel(t[0]);
-            String fit = g.trim(label, w - 4);
+            String fit = g.trim(label, w - 4 - (unseenMark(t[0]) ? 5 : 0));
             if (fit.length() < label.length() && label.endsWith(" ▾")) fit = g.trim(label, Math.max(0, w - 4 - g.textWidth("▾"))) + "▾";
-            g.text(fit, x + (w - g.textWidth(fit)) / 2, y + 3, on ? 0xFFFFFF55 : 0xFFD0D0E0, on);
+            boolean mark = unseenMark(t[0]);
+            int tw = g.textWidth(fit) + (mark ? 5 : 0);
+            g.text(fit, x + (w - tw) / 2, y + 3, on ? 0xFFFFFF55 : 0xFFD0D0E0, on);
+            if (mark) g.text("!", x + (w - tw) / 2 + tw - 3, y + 3, 0xFFFF5555, true);
         }
     }
 

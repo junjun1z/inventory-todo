@@ -403,6 +403,8 @@
   "inventorytodo.op.setting.tabNameShared.desc": "留空：使用翻譯後的名稱。填寫：所有人都顯示該文字（最多 12 個字元）",
   "inventorytodo.op.setting.tabNameServer": "「伺服器」分頁名稱",
   "inventorytodo.op.setting.tabNameServer.desc": "留空：使用翻譯後的名稱。填寫：所有人都顯示該文字（最多 12 個字元，例如 任務）",
+  "inventorytodo.tab.show_all": "顯示伺服器的所有清單（OP）",
+  "inventorytodo.op.check.lists": "%2$s 個中有 %1$s 個符合",
   "inventorytodo.config.hudSource": "HUD 顯示",
   "inventorytodo.hud_source.current": "目前清單",
   "inventorytodo.hud_source.pinned": "釘選的清單",

@@ -403,6 +403,8 @@
   "inventorytodo.op.setting.tabNameShared.desc": "Empty: the translated name. Text: shown to everyone as it is (max 12 characters)",
   "inventorytodo.op.setting.tabNameServer": "Name of the Server tab",
   "inventorytodo.op.setting.tabNameServer.desc": "Empty: the translated name. Text: shown to everyone as it is (max 12 characters, e.g. Quests)",
+  "inventorytodo.tab.show_all": "Show all server lists (OP)",
+  "inventorytodo.op.check.lists": "%1$s of %2$s have a match",
   "inventorytodo.config.hudSource": "HUD shows",
   "inventorytodo.hud_source.current": "Current list",
   "inventorytodo.hud_source.pinned": "Pinned lists",

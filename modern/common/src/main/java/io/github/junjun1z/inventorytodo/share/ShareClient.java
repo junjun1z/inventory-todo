@@ -62,6 +62,8 @@ public final class ShareClient {
         final List<String> serverOrder = new ArrayList<>();
         /** row id -> player -> count (online members, as the server sums them) */
         final Map<String, Map<String, Integer>> counts = new HashMap<>();
+        /** New rows arrived while another list was shown ("!" on its tab) */
+        public boolean unseen;
 
         SharedList(String id) {
             this.id = id;
@@ -214,6 +216,8 @@ public final class ShareClient {
         switchToId = null;
         lastShared = null;
         emptyShared = false;
+        showAllOplists = false;
+        personalUnseen = false;
         lastServer = null;
         chat.clear();
         Core.store()
@@ -355,8 +359,11 @@ public final class ShareClient {
     public void switchTo(String id) {
         TodoStore store = Core.store();
         SharedList l = list(id);
-        if (l == null) store.showPersonal();
-        else {
+        if (l == null) {
+            store.showPersonal();
+            personalUnseen = false;
+        } else {
+            l.unseen = false;
             store.showShared(l.id, l.rows);
             if (l.managed) lastServer = l.id;
             else lastShared = l.id;
@@ -395,6 +402,28 @@ public final class ShareClient {
 
     /** The panel shows the empty Shared tab (no shared list yet): not a personal list to leave */
     public boolean emptyShared;
+    /** OP option: every oplist of the server is sent (lists I am not in are "viewer" lists) */
+    private boolean showAllOplists;
+    /** An OP added rows to the personal list while another list was shown */
+    public boolean personalUnseen;
+
+    /** An oplist I see only as an OP (not a member) */
+    public boolean viewer(SharedList l) {
+        Mc mc = mc();
+        return l != null && l.managed && mc != null && !l.hasMember(mc.playerName());
+    }
+
+    /** "!" on a tab: a list of it got new rows since it was shown last */
+    public boolean tabUnseen(int tab) {
+        if (tab == TAB_MINE) return personalUnseen;
+        for (SharedList l : listsOfType(tab == TAB_SERVER)) if (l.unseen) return true;
+        return false;
+    }
+
+    /** The oplist forced on the HUD (hudForceServerList): the one last chosen in the Server tab, else my first */
+    public SharedList hudServerList() {
+        return tabList(TAB_SERVER);
+    }
 
     /** Personal lists off and the personal list shown: show a list of another tab instead */
     private void leavePersonalIfOff() {
@@ -429,6 +458,7 @@ public final class ShareClient {
         SharedList last = list(managed ? lastServer : lastShared);
         if (last != null && last.managed == managed) return last;
         List<SharedList> l = listsOfType(managed);
+        for (SharedList x : l) if (!viewer(x)) return x;
         return l.isEmpty() ? null : l.get(0);
     }
 
@@ -576,7 +606,12 @@ public final class ShareClient {
             JsonObject mo = el.getAsJsonObject();
             l.members.add(new Member(Proto.str(mo, "name", "?"), Proto.bool(mo, "online", false), Proto.bool(mo, "owner", false)));
         }
+        java.util.Set<String> before = new java.util.HashSet<>(l.serverOrder);
         applyRows(l, Proto.arr(o, "rows"));
+        if (!l.id.equals(Core.store()
+            .sharedId()) && !viewer(l)) {
+            for (String rid : l.serverOrder) if (!before.contains(rid)) l.unseen = true;
+        }
         if (switchToName != null && switchToName.equalsIgnoreCase(l.name)) {
             switchToName = null;
             switchTo(l.id);
@@ -643,6 +678,7 @@ public final class ShareClient {
             .sharedId())) switchTo(null);
         leavePersonalIfOff();
         String reason = Proto.str(m, "reason", "left");
+        if ("view_off".equals(reason)) return; // an OP hid the oplists they are not in
         say("§e" + tr("inventorytodo.share.removed." + reason, name));
     }
 
@@ -909,6 +945,18 @@ public final class ShareClient {
         simple("add", listId, "player", player);
     }
 
+    /** OP: show every oplist of the server (also those I am not a member of) */
+    public void setShowAllOplists(boolean on) {
+        showAllOplists = on;
+        JsonObject m = Proto.msg("allop");
+        m.addProperty("on", on);
+        send(m);
+    }
+
+    public boolean showAllOplists() {
+        return showAllOplists;
+    }
+
     public void kick(String listId, String player) {
         simple("kick", listId, "player", player);
     }
@@ -1100,6 +1148,7 @@ public final class ShareClient {
     private void personalAdd(JsonArray rows) {
         TodoStore store = Core.store();
         store.ensureLoaded();
+        if (store.sharedId() != null && rows.size() > 0) personalUnseen = true;
         for (JsonElement el : rows) {
             if (!el.isJsonObject()) continue;
             JsonObject o = el.getAsJsonObject();

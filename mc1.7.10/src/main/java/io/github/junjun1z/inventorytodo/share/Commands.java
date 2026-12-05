@@ -120,13 +120,20 @@ public final class Commands {
         }
         switch (sub) {
             case "add":
+                if (personalOff()) return;
                 add(OpCommands.tokens(raw), raw);
                 return;
             case "remove":
+                if (personalOff()) return;
                 remove(OpCommands.tokens(raw), raw);
                 return;
             case "clear":
+                if (personalOff()) return;
                 clear(t);
+                return;
+            case "show":
+                if (personalOff()) return;
+                show();
                 return;
             case "_import":
                 if (t.size() > 1) sc.importReceived(t.get(1));
@@ -147,14 +154,18 @@ public final class Commands {
                 if (requireServer()) sc.reply(t.size() > 1 ? t.get(1) : null, false);
                 return;
             case "switch":
-                if (!requireServer()) return;
-                if (t.size() < 2) {
-                    usage("switch <name>");
+                if (!sc.hasServerMod()) {
+                    requireServer();
                     return;
                 }
-                switchTo(rest(t, 1));
+                if (t.size() < 2) {
+                    usage("switch personal|sharelist <name>|oplist <name>|oplistfor <prefix>");
+                    return;
+                }
+                switchTo(t);
                 return;
-            case "share":
+            case "sharelist":
+            case "share": // 1.3 name, hidden alias
                 if (!requireServer()) return;
                 share(t);
                 return;
@@ -175,20 +186,82 @@ public final class Commands {
         say("§c" + tr("inventorytodo.share.cmd.usage", "/" + ROOT + " " + s));
     }
 
-    private static void switchTo(String name) {
+    /** The personal list is shown but the server turned personal lists off: tells the player */
+    private static boolean personalOff() {
+        if (!Rules.personalOffShown()) return false;
+        say("§c" + tr("inventorytodo.cmd.personal_off"));
+        return true;
+    }
+
+    /** switch personal | sharelist <name> | oplist <name> | oplistfor <prefix> | <name> */
+    private static void switchTo(List<String> t) {
         ShareClient sc = share();
-        if (name.equalsIgnoreCase("personal") || name.equalsIgnoreCase(tr("inventorytodo.share.personal"))) {
+        String kind = t.get(1)
+            .toLowerCase(Locale.ROOT);
+        String name = rest(t, 1);
+        ShareClient.SharedList l;
+        if (t.size() == 2 && (kind.equals("personal") || name.equalsIgnoreCase(tr("inventorytodo.share.personal")))) {
+            if (sc.personalOff()) {
+                say("§c" + tr("inventorytodo.cmd.personal_off"));
+                return;
+            }
             sc.switchTo(null);
             say("§7" + tr("inventorytodo.share.switched", tr("inventorytodo.share.personal")));
             return;
         }
-        ShareClient.SharedList l = sc.byName(name);
-        if (l == null) {
-            say("§c" + tr("inventorytodo.share.cmd.no_list", name));
-            return;
+        if (t.size() > 2 && (kind.equals("sharelist") || kind.equals("oplist"))) {
+            String n = rest(t, 2);
+            l = sc.byName(n);
+            if (l == null || l.managed != kind.equals("oplist")) {
+                say(
+                    "§c" + tr(
+                        kind.equals("oplist") ? "inventorytodo.op.err.no_oplist" : "inventorytodo.share.cmd.no_list",
+                        n));
+                return;
+            }
+        } else if (t.size() > 2 && kind.equals("oplistfor")) {
+            l = sc.forList(rest(t, 2));
+            if (l == null) {
+                say(
+                    "§c" + tr(
+                        "inventorytodo.op.err.no_oplistfor",
+                        rest(t, 2),
+                        Core.mc()
+                            .playerName()));
+                return;
+            }
+        } else {
+            l = sc.byName(name);
+            if (l == null) {
+                say("§c" + tr("inventorytodo.share.cmd.no_list", name));
+                return;
+            }
         }
         sc.switchTo(l.id);
         say("§7" + tr("inventorytodo.share.switched", l.name));
+    }
+
+    /** show: the list shown, in chat */
+    private static void show() {
+        Core.store()
+            .ensureLoaded();
+        List<TodoEntry> rows = Core.store().entries;
+        say("§e" + tr("inventorytodo.op.view.title", listLabel(), rows.size()));
+        int k = 0;
+        for (TodoEntry e : rows) {
+            k++;
+            StringBuilder sb = new StringBuilder();
+            sb.append("§7")
+                .append(k)
+                .append(". ")
+                .append(e.isDone() ? "§a[x] §7" : "§f[ ] ")
+                .append(e.displayText());
+            if (e.item != null) sb.append(" §e")
+                .append(e.have)
+                .append(e.target > 0 ? "/" + e.target : "");
+            if (e.op) sb.append(" §8(OP)");
+            say(sb.toString());
+        }
     }
 
     /** The shared list shown; tells the player if the personal list is shown */
@@ -209,7 +282,7 @@ public final class Commands {
                 String name = rest(t, 2);
                 if (name.trim()
                     .isEmpty()) {
-                    usage("share create <name>");
+                    usage("sharelist create <name>");
                     return;
                 }
                 Core.store()
@@ -220,7 +293,7 @@ public final class Commands {
             }
             case "invite":
                 if (t.size() < 3) {
-                    usage("share invite <player>");
+                    usage("sharelist invite <player>");
                     return;
                 }
                 if ((l = active()) != null) sc.invite(l.id, t.get(2));
@@ -236,7 +309,7 @@ public final class Commands {
                 return;
             case "kick":
                 if (t.size() < 3) {
-                    usage("share kick <player>");
+                    usage("sharelist kick <player>");
                     return;
                 }
                 if ((l = active()) != null) sc.kick(l.id, t.get(2));
@@ -246,7 +319,7 @@ public final class Commands {
                 return;
             case "owner":
                 if (t.size() < 3) {
-                    usage("share owner <player>");
+                    usage("sharelist owner <player>");
                     return;
                 }
                 if ((l = active()) != null) sc.transfer(l.id, t.get(2));
@@ -291,17 +364,18 @@ public final class Commands {
         line("add chest", "!inventorytodo.cmd.help.add_chest");
         line("remove item|text|chest ... [count]", "!inventorytodo.cmd.help.remove");
         line("clear [done]", "!inventorytodo.cmd.help.clear");
+        line("show", "!inventorytodo.cmd.help.show");
         if (server) {
-            line("share create <name>", "create");
-            line("share invite <player>", "invite");
-            line("share accept / decline", "accept");
-            line("share leave", "leave");
-            line("share kick <player>", "kick");
-            line("share disband", "disband");
-            line("share owner <player>", "owner");
-            line("share list", "list");
-            line("switch <name|personal>", "switch");
+            line("sharelist create <name>", "create");
+            line("sharelist invite <player>", "invite");
+            line("sharelist accept / decline", "accept");
+            line("sharelist leave", "leave");
+            line("sharelist kick <player>", "kick");
+            line("sharelist disband", "disband");
+            line("sharelist owner <player>", "owner");
+            line("sharelist list", "list");
         }
+        if (share().hasServerMod()) line("switch personal|sharelist <name>|oplist <name>|oplistfor <prefix>", "switch");
         line("block <player>", "block");
         line("unblock <player>", "unblock");
         if (share().isOp()) say("§8" + tr("inventorytodo.cmd.help.op"));
@@ -625,11 +699,10 @@ public final class Commands {
             out.add("add");
             out.add("remove");
             out.add("clear");
+            out.add("show");
             if (op) for (String s : OpCommands.SUBCOMMANDS) out.add(s);
-            if (server) {
-                out.add("share");
-                out.add("switch");
-            }
+            if (server) out.add("sharelist");
+            if (sc.hasServerMod()) out.add("switch");
             out.add("block");
             out.add("unblock");
             return out;
@@ -649,13 +722,27 @@ public final class Commands {
             if (before.size() == 1) out.add("done");
             return out;
         }
+        if ("switch".equals(a) && sc.hasServerMod()) {
+            if (before.size() == 1) {
+                out.add("personal");
+                out.add("sharelist");
+                out.add("oplist");
+                out.add("oplistfor");
+                for (ShareClient.SharedList l : sc.lists()) out.add(l.name);
+            } else if (before.size() == 2) {
+                String k = before.get(1)
+                    .toLowerCase(Locale.ROOT);
+                if (k.equals("sharelist") || k.equals("oplist"))
+                    for (ShareClient.SharedList l : sc.listsOfType(k.equals("oplist"))) out.add(l.name);
+                else if (k.equals("oplistfor")) for (ShareClient.SharedList l : sc.lists())
+                    if (l.prefix != null && !out.contains(l.prefix)) out.add(l.prefix);
+            }
+            return out;
+        }
         if (before.size() == 1) {
-            if ("share".equals(a) && server) {
+            if (("sharelist".equals(a) || "share".equals(a)) && server) {
                 for (String s : new String[] { "create", "invite", "accept", "decline", "leave", "kick", "disband",
                     "owner", "list" }) out.add(s);
-            } else if ("switch".equals(a) && server) {
-                out.add("personal");
-                for (ShareClient.SharedList l : sc.lists()) out.add(l.name);
             } else if ("block".equals(a)) {
                 out.addAll(sc.recipients());
             } else if ("unblock".equals(a)) {
@@ -663,7 +750,7 @@ public final class Commands {
             }
             return out;
         }
-        if (before.size() == 2 && "share".equals(a) && server) {
+        if (before.size() == 2 && ("sharelist".equals(a) || "share".equals(a)) && server) {
             String b = before.get(1)
                 .toLowerCase(Locale.ROOT);
             ShareClient.SharedList l = sc.active();
@@ -706,9 +793,18 @@ public final class Commands {
         }
 
         @Override
-        public Collection<String> lists() {
+        public Collection<String> lists(Boolean managed) {
             List<String> out = new ArrayList<>();
-            for (ShareClient.SharedList l : share().lists()) out.add(l.name);
+            for (ShareClient.SharedList l : share().lists())
+                if (managed == null || managed == l.managed) out.add(l.name);
+            return out;
+        }
+
+        @Override
+        public Collection<String> prefixes() {
+            List<String> out = new ArrayList<>();
+            for (ShareClient.SharedList l : share().lists())
+                if (l.prefix != null && !out.contains(l.prefix)) out.add(l.prefix);
             return out;
         }
 

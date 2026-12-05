@@ -34,8 +34,8 @@ public final class OpCommands {
         }
     }
 
-    public static final String[] SUBCOMMANDS = { "opadd", "opremove", "opclear", "opdone", "opundone", "opview",
-        "opshare", "opconfig" };
+    public static final String[] SUBCOMMANDS = { "opadd", "opremove", "opclear", "opdone", "opundone", "opcheck",
+        "opview", "opswitch", "oplist", "opconfig" };
 
     public static boolean isOpCommand(String sub) {
         if (sub == null) return false;
@@ -250,8 +250,12 @@ public final class OpCommands {
                 return rows(c, "opclear");
             case "opview":
                 return rows(c, "opview");
-            case "opshare":
-                return share(c);
+            case "opcheck":
+                return rows(c, "opcheck");
+            case "opswitch":
+                return opswitch(c);
+            case "oplist":
+                return oplist(c);
             case "opconfig":
                 return config(c);
             case "help":
@@ -269,8 +273,11 @@ public final class OpCommands {
             { "opadd <target> chest <x> <y> <z> [in <dimension>] [once] [silent]", "add_chest" },
             { "opremove <target> item|text|chest ... [count] [silent]", "remove" },
             { "opclear <target> [done] [silent]", "clear" },
-            { "opdone|opundone <target> item|text ... [silent]", "done" }, { "opview <target>", "view" },
-            { "opshare create|createfor|add|kick|owner|disband|list|members ...", "share" },
+            { "opdone|opundone <target> item|text ... [silent]", "done" },
+            { "opcheck <target> item <id> [count] [done] | text \"<text>\" [done]", "check" },
+            { "opview <target>", "view" },
+            { "opswitch <players> personal|sharelist <name>|oplist <name>|oplistfor <prefix> [silent]", "switch" },
+            { "oplist create|createfor|add|kick|rename|disband|list|members ...", "share" },
             { "opconfig [<setting> <value>]", "config" } };
         for (String[] l : lines) out.line(
             "b",
@@ -282,19 +289,30 @@ public final class OpCommands {
 
     // ------------------------------------------------------------------ targets
 
-    /** Resolves {@code <target>}: a player, a selector or {@code shared <name>}; failed players are reported */
+    /**
+     * Resolves {@code <target>}: a player or selector (their personal list), {@code sharelist <name>},
+     * {@code oplist <name>} or {@code oplistfor <prefix> <player|selector>}; failed players are reported.
+     */
     private static List<ShareServer.Target> targets(Ctx c, String usage) {
         String first = c.next(usage);
         List<ShareServer.Target> out = new ArrayList<>();
-        if (first.equalsIgnoreCase("shared")) {
-            out.add(c.s.listTarget(c.next(usage)));
+        String k = first.toLowerCase(Locale.ROOT);
+        if (k.equals("sharelist")) {
+            out.add(c.s.listTarget(c.s.sharelist(c.next(usage.replace("<target>", "sharelist <name>")))));
             return out;
         }
-        List<UUID> players = c.g.players(c.src, first);
+        if (k.equals("oplist")) {
+            out.add(c.s.listTarget(c.s.oplist(c.next(usage.replace("<target>", "oplist <name>")))));
+            return out;
+        }
+        boolean forList = k.equals("oplistfor");
+        String prefix = forList ? c.next(usage.replace("<target>", "oplistfor <prefix> <player>")) : null;
+        List<UUID> players = c.g
+            .players(c.src, forList ? c.next(usage.replace("<target>", "oplistfor <prefix> <player>")) : first);
         Fail last = null;
         for (UUID p : players) {
             try {
-                out.add(c.s.playerTarget(p));
+                out.add(forList ? c.s.listTarget(c.s.oplistFor(prefix, p)) : c.s.personalTarget(p));
             } catch (Fail f) {
                 last = f;
                 if (players.size() > 1) c.out.err(f);
@@ -365,6 +383,7 @@ public final class OpCommands {
         String usage = cmd + " <target> "
             + (cmd.equals("opclear") ? "[done] [silent]" : cmd.equals("opview") ? "" : "item|text ...");
         List<ShareServer.Target> targets = targets(c, usage);
+        if (cmd.equals("opcheck")) return check(c, targets, usage);
         if (cmd.equals("opview")) {
             int n = 0;
             for (ShareServer.Target t : targets) n += view(c, t);
@@ -430,6 +449,32 @@ public final class OpCommands {
             total += n;
         }
         return total;
+    }
+
+    /** opcheck: number of matching rows (with "done" only finished ones); count = the goal of item rows */
+    private static int check(Ctx c, List<ShareServer.Target> targets, String usage) {
+        String kind = c.next(usage)
+            .toLowerCase(Locale.ROOT);
+        if (!kind.equals("item") && !kind.equals("text"))
+            throw new Fail("inventorytodo.share.cmd.usage", "/invtodo " + usage);
+        Match m = match(c, kind, c.next("opcheck <target> " + kind + (kind.equals("text") ? " \"<text>\"" : " <id>")));
+        Opts o = opts(c, false, kind.equals("item"), true);
+        // one target: matching rows; several (a selector): how many of them have at least one match
+        int total = 0, with = 0;
+        for (ShareServer.Target t : targets) {
+            int n = 0;
+            for (ShareServer.Row r : t.rows())
+                if (m.matches(c, r) && (o.number < 0 || r.target == o.number) && (!o.done || t.done(r))) n++;
+            c.out.info(
+                o.done ? "inventorytodo.op.check.done" : "inventorytodo.op.check.rows",
+                String.valueOf(n),
+                t.label());
+            total += n;
+            if (n > 0) with++;
+        }
+        if (targets.size() <= 1) return total;
+        c.out.info("inventorytodo.op.check.lists", String.valueOf(with), String.valueOf(targets.size()));
+        return with;
     }
 
     private static int addTo(Ctx c, ShareServer.Target t, List<ShareServer.Row> fresh, Opts o) {
@@ -586,12 +631,6 @@ public final class OpCommands {
 
     // ------------------------------------------------------------------ shared lists
 
-    private static UUID onePlayer(Ctx c, String token) {
-        List<UUID> l = c.g.players(c.src, token);
-        if (l.size() != 1) throw new Fail("inventorytodo.op.err.one_player", token);
-        return l.get(0);
-    }
-
     private static ShareServer.SList list(Ctx c, String name) {
         ShareServer.SList l = c.s.byName(name);
         if (l == null) throw new Fail("inventorytodo.share.cmd.no_list", name);
@@ -601,33 +640,68 @@ public final class OpCommands {
     private static boolean silentFlag(Ctx c) {
         if ("silent".equalsIgnoreCase(c.peek())) {
             c.i++;
-            return true;
-        }
+        } else if (!c.has()) return false;
         if (c.has()) throw new Fail("inventorytodo.op.err.unexpected", c.peek());
-        return false;
+        return true;
     }
 
-    private static int share(Ctx c) {
-        String usage = "opshare create|createfor|add|kick|owner|disband|list|members ...";
+    private static void noMore(Ctx c) {
+        if (c.has()) throw new Fail("inventorytodo.op.err.unexpected", c.peek());
+    }
+
+    /** opswitch: what the players' panel and HUD show */
+    private static int opswitch(Ctx c) {
+        String usage = "opswitch <players> personal|sharelist <name>|oplist <name>|oplistfor <prefix> [silent]";
+        List<UUID> players = c.g.players(c.src, c.next(usage));
+        String kind = c.next(usage)
+            .toLowerCase(Locale.ROOT);
+        String arg = null;
+        if (kind.equals("sharelist") || kind.equals("oplist") || kind.equals("oplistfor")) arg = c.next(usage);
+        else if (!kind.equals("personal")) throw new Fail("inventorytodo.share.cmd.usage", "/invtodo " + usage);
+        boolean silent = silentFlag(c);
+        ShareServer.SList fixed = kind.equals("sharelist") ? c.s.sharelist(arg)
+            : kind.equals("oplist") ? c.s.oplist(arg) : null;
+        int n = 0;
+        Fail last = null;
+        for (UUID p : players) {
+            try {
+                ShareServer.SList l = kind.equals("oplistfor") ? c.s.oplistFor(arg, p) : fixed;
+                c.s.opSwitch(p, l, silent);
+                c.out.ok(
+                    "inventorytodo.op.ok.switched",
+                    c.s.nameOf(p),
+                    l == null ? ServerLang.nested("inventorytodo.share.personal") : l.name);
+                n++;
+            } catch (Fail f) {
+                last = f;
+                if (players.size() > 1) c.out.err(f);
+            }
+        }
+        if (n == 0 && last != null) throw last;
+        return n;
+    }
+
+    private static int oplist(Ctx c) {
+        String usage = "oplist create|createfor|add|kick|rename|disband|list|members ...";
         String op = c.next(usage)
             .toLowerCase(Locale.ROOT);
         switch (op) {
             case "create": {
-                String name = c.next("opshare create <name> [owner]");
-                UUID owner = c.has() ? onePlayer(c, c.next("")) : null;
-                silentFlag(c);
-                ShareServer.SList l = c.s.opCreate(name, owner);
-                c.out.ok(
-                    owner == null ? "inventorytodo.op.ok.list_created_managed" : "inventorytodo.op.ok.list_created",
-                    l.name,
-                    owner == null ? "" : c.s.nameOf(owner));
+                String name = c.next("oplist create <name>");
+                noMore(c);
+                ShareServer.SList l = c.s.opCreate(name);
+                c.out.ok("inventorytodo.op.ok.list_created_managed", l.name);
                 return 1;
             }
             case "createfor": {
-                List<UUID> players = c.g.players(c.src, c.next("opshare createfor <players> [prefix]"));
-                String prefix = "ToDo-";
-                if (c.has() && !"silent".equalsIgnoreCase(c.peek())) prefix = c.next("");
+                String u = "oplist createfor <players> <prefix> [silent]";
+                String who = c.next(u);
+                // the prefix is required: without it lists of different chapters would mix
+                if (!c.has() || ("silent".equalsIgnoreCase(c.peek()) && c.i == c.t.size() - 1))
+                    throw new Fail("inventorytodo.op.err.need_prefix");
+                String prefix = c.next(u);
                 boolean silent = silentFlag(c);
+                List<UUID> players = c.g.players(c.src, who);
                 int n = 0;
                 for (UUID p : players) {
                     try {
@@ -646,9 +720,10 @@ public final class OpCommands {
             }
             case "add":
             case "kick": {
-                ShareServer.SList l = list(c, c.next("opshare " + op + " <name> <players>"));
-                List<UUID> players = c.g.players(c.src, c.next("opshare " + op + " <name> <players>"));
-                boolean silent = op.equals("add") && silentFlag(c);
+                ShareServer.SList l = list(c, c.next("oplist " + op + " <name> <players>"));
+                List<UUID> players = c.g.players(c.src, c.next("oplist " + op + " <name> <players>"));
+                boolean silent = op.equals("add") ? silentFlag(c) : false;
+                if (op.equals("kick")) noMore(c);
                 int n = 0;
                 for (UUID p : players) {
                     String name = c.s.nameOf(p);
@@ -667,15 +742,18 @@ public final class OpCommands {
                 }
                 return n;
             }
-            case "owner": {
-                ShareServer.SList l = list(c, c.next("opshare owner <name> <player>"));
-                UUID p = onePlayer(c, c.next("opshare owner <name> <player>"));
-                c.s.opOwner(l, p);
-                c.out.ok("inventorytodo.op.ok.owner", c.s.nameOf(p), l.name);
+            case "rename": {
+                ShareServer.SList l = list(c, c.next("oplist rename <name> <new name>"));
+                String old = l.name;
+                String name = c.next("oplist rename <name> <new name>");
+                noMore(c);
+                c.s.opRename(l, name);
+                c.out.ok("inventorytodo.op.ok.renamed", old, l.name);
                 return 1;
             }
             case "disband": {
-                ShareServer.SList l = list(c, c.next("opshare disband <name>"));
+                ShareServer.SList l = list(c, c.next("oplist disband <name>"));
+                noMore(c);
                 c.s.opDisband(l);
                 c.out.ok("inventorytodo.op.ok.disbanded", l.name);
                 return 1;
@@ -683,24 +761,24 @@ public final class OpCommands {
             case "list": {
                 List<ShareServer.SList> all = c.s.allLists();
                 if (all.isEmpty()) {
-                    c.out.info("inventorytodo.share.cmd.no_lists");
+                    c.out.info("inventorytodo.op.list.none");
                     return 0;
                 }
                 for (ShareServer.SList l : all) {
-                    String owner = l.managed() ? ServerLang.nested("inventorytodo.op.server_managed")
-                        : l.members.get(l.owner);
+                    String kind = l.managed() ? ServerLang.nested("inventorytodo.op.server_managed")
+                        : ServerLang.nested("inventorytodo.op.list.owner", String.valueOf(l.members.get(l.owner)));
                     c.out.line(
                         "f",
                         "inventorytodo.op.list.line",
                         l.name,
                         String.valueOf(l.members.size()),
                         String.valueOf(l.rows.size()),
-                        owner);
+                        kind);
                 }
                 return all.size();
             }
             case "members": {
-                ShareServer.SList l = list(c, c.next("opshare members <name>"));
+                ShareServer.SList l = list(c, c.next("oplist members <name>"));
                 StringBuilder sb = new StringBuilder();
                 for (Map.Entry<UUID, String> e : l.members.entrySet()) {
                     if (sb.length() > 0) sb.append(", ");
@@ -729,30 +807,33 @@ public final class OpCommands {
             }
             ShareServer.Config cfg = c.s.config();
             c.out.line("e", "inventorytodo.op.config.title");
-            for (String k : ShareServer.Config.KEYS) c.out.line("f", "inventorytodo.op.config.line", k, cfg.get(k));
+            for (String k : ShareServer.Config.KEYS)
+                c.out.line("f", "inventorytodo.op.config.line", k, shownValue(cfg, k));
             return 1;
         }
         String typed = c.next("");
         String key = ShareServer.Config.key(typed);
         if (key == null) throw new Fail("inventorytodo.op.config.unknown", typed);
         if (!c.has()) {
-            c.out.line(
-                "f",
-                "inventorytodo.op.config.line",
-                key,
-                c.s.config()
-                    .get(key));
+            c.out.line("f", "inventorytodo.op.config.line", key, shownValue(c.s.config(), key));
             return 1;
         }
         String value = c.next("");
+        // text settings: the rest of the line (quotes are optional)
+        if (ShareServer.Config.isText(key)) while (c.has()) value += " " + c.next("");
+        else noMore(c);
         String err = c.s.setSetting(key, value);
         if (err != null) throw new Fail(err, value);
-        c.out.ok(
-            "inventorytodo.op.config.set",
-            key,
-            c.s.config()
-                .get(key));
+        c.out.ok("inventorytodo.op.config.set", key, shownValue(c.s.config(), key));
         return 1;
+    }
+
+    /** Value for chat: empty text settings show "(default)" */
+    private static String shownValue(ShareServer.Config cfg, String key) {
+        String v = cfg.get(key);
+        if (ShareServer.Config.isText(key))
+            return v.isEmpty() ? ServerLang.nested("inventorytodo.op.config.default_text") : "\"" + v + "\"";
+        return v;
     }
 
     // ------------------------------------------------------------------ completion
@@ -762,7 +843,11 @@ public final class OpCommands {
 
         Collection<String> players();
 
-        Collection<String> lists();
+        /** List names; managed: null = all, true = oplists, false = normal shared lists */
+        Collection<String> lists(Boolean managed);
+
+        /** createfor prefixes */
+        Collection<String> prefixes();
 
         Collection<String> items();
 
@@ -787,12 +872,13 @@ public final class OpCommands {
                     out.add("true");
                     out.add("false");
                 }
+                if (key != null) out.add("default");
             }
             return out;
         }
-        if (sub.equals("opshare")) {
+        if (sub.equals("oplist")) {
             if (k == 1) {
-                for (String s : new String[] { "create", "createfor", "add", "kick", "owner", "disband", "list",
+                for (String s : new String[] { "create", "createfor", "add", "kick", "rename", "disband", "list",
                     "members" }) out.add(s);
                 return out;
             }
@@ -800,28 +886,54 @@ public final class OpCommands {
                 .toLowerCase(Locale.ROOT);
             if (k == 2) {
                 if (op.equals("createfor")) addPlayers(out, n);
-                else if (!op.equals("create") && !op.equals("list")) out.addAll(n.lists());
+                else if (!op.equals("create") && !op.equals("list")) out.addAll(n.lists(null));
             } else if (k == 3) {
-                if (op.equals("add") || op.equals("kick") || op.equals("owner")) addPlayers(out, n);
-                else if (op.equals("create")) out.addAll(n.players());
-                else if (op.equals("createfor")) out.add("silent");
+                if (op.equals("add") || op.equals("kick")) addPlayers(out, n);
+                else if (op.equals("createfor")) out.addAll(n.prefixes());
             } else if (k == 4 && (op.equals("add") || op.equals("createfor"))) out.add("silent");
+            return out;
+        }
+        if (sub.equals("opswitch")) {
+            if (k == 1) addPlayers(out, n);
+            else if (k == 2) {
+                for (String s : new String[] { "personal", "sharelist", "oplist", "oplistfor" }) out.add(s);
+            } else {
+                String kind = before.get(2)
+                    .toLowerCase(Locale.ROOT);
+                if (k == 3 && kind.equals("sharelist")) out.addAll(n.lists(false));
+                else if (k == 3 && kind.equals("oplist")) out.addAll(n.lists(true));
+                else if (k == 3 && kind.equals("oplistfor")) out.addAll(n.prefixes());
+                else if (k == (kind.equals("personal") ? 3 : 4)) out.add("silent");
+            }
             return out;
         }
         if (!isOpCommand(sub)) return out;
         if (k == 1) {
             addPlayers(out, n);
-            out.add("shared");
+            out.add("sharelist");
+            out.add("oplist");
+            out.add("oplistfor");
             return out;
         }
         int at = 2;
-        if (before.get(1)
-            .equalsIgnoreCase("shared")) {
+        String kindOfTarget = before.get(1)
+            .toLowerCase(Locale.ROOT);
+        if (kindOfTarget.equals("sharelist") || kindOfTarget.equals("oplist")) {
             if (k == 2) {
-                out.addAll(n.lists());
+                out.addAll(n.lists(kindOfTarget.equals("oplist")));
                 return out;
             }
             at = 3;
+        } else if (kindOfTarget.equals("oplistfor")) {
+            if (k == 2) {
+                out.addAll(n.prefixes());
+                return out;
+            }
+            if (k == 3) {
+                addPlayers(out, n);
+                return out;
+            }
+            at = 4;
         }
         if (sub.equals("opview")) return out;
         if (sub.equals("opclear")) {
@@ -841,6 +953,10 @@ public final class OpCommands {
         boolean add = sub.equals("opadd");
         if (kind.equals("item") && rel == 1) {
             out.addAll(n.items());
+            return out;
+        }
+        if (sub.equals("opcheck")) {
+            if (rel >= 2) out.add("done");
             return out;
         }
         if (kind.equals("chest")) {
@@ -876,8 +992,13 @@ public final class OpCommands {
             }
 
             @Override
-            public Collection<String> lists() {
-                return s.listNames();
+            public Collection<String> lists(Boolean managed) {
+                return s.listNames(managed);
+            }
+
+            @Override
+            public Collection<String> prefixes() {
+                return s.prefixes();
             }
 
             @Override

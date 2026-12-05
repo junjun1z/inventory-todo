@@ -403,6 +403,8 @@
   "inventorytodo.op.setting.tabNameShared.desc": "Vazio: nome traduzido. Texto: mostrado igual para todos (máx. 12 caracteres)",
   "inventorytodo.op.setting.tabNameServer": "Nome da aba Servidor",
   "inventorytodo.op.setting.tabNameServer.desc": "Vazio: nome traduzido. Texto: mostrado igual para todos (máx. 12 caracteres, ex.: Missões)",
+  "inventorytodo.tab.show_all": "Mostrar todas as listas do servidor (OP)",
+  "inventorytodo.op.check.lists": "%1$s de %2$s correspondem",
   "inventorytodo.config.hudSource": "O HUD mostra",
   "inventorytodo.hud_source.current": "Lista atual",
   "inventorytodo.hud_source.pinned": "Listas fixadas",
