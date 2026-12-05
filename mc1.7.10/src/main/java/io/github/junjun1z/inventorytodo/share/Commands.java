@@ -1,8 +1,12 @@
 package io.github.junjun1z.inventorytodo.share;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Function;
 
 import io.github.junjun1z.inventorytodo.TodoEntry;
 import io.github.junjun1z.inventorytodo.core.Core;
@@ -97,18 +101,33 @@ public final class Commands {
 
     public static void run(String args) {
         try {
-            dispatch(tokens(args));
+            dispatch(tokens(args), args == null ? "" : args.trim());
         } catch (RuntimeException e) {
             say("§c" + e);
         }
     }
 
-    private static void dispatch(List<String> t) {
+    private static void dispatch(List<String> t, String raw) {
         String sub = t.isEmpty() ? "help"
             : t.get(0)
                 .toLowerCase(Locale.ROOT);
         ShareClient sc = share();
+        if (OpCommands.isOpCommand(sub)) {
+            // OP commands run on the server (it checks the permission)
+            if (!sc.hasServerMod()) say("§c" + tr("inventorytodo.op.need_server"));
+            else sc.sendCommand(raw);
+            return;
+        }
         switch (sub) {
+            case "add":
+                add(OpCommands.tokens(raw), raw);
+                return;
+            case "remove":
+                remove(OpCommands.tokens(raw), raw);
+                return;
+            case "clear":
+                clear(t);
+                return;
             case "_import":
                 if (t.size() > 1) sc.importReceived(t.get(1));
                 return;
@@ -267,6 +286,11 @@ public final class Commands {
         boolean server = share().available();
         say("§e" + tr("inventorytodo.share.cmd.help.title"));
         line("help", "help");
+        line("add item <id> [count]", "!inventorytodo.cmd.help.add_item");
+        line("add text \"<text>\"", "!inventorytodo.cmd.help.add_text");
+        line("add chest", "!inventorytodo.cmd.help.add_chest");
+        line("remove item|text|chest ... [count]", "!inventorytodo.cmd.help.remove");
+        line("clear [done]", "!inventorytodo.cmd.help.clear");
         if (server) {
             line("share create <name>", "create");
             line("share invite <player>", "invite");
@@ -280,11 +304,273 @@ public final class Commands {
         }
         line("block <player>", "block");
         line("unblock <player>", "unblock");
+        if (share().isOp()) say("§8" + tr("inventorytodo.cmd.help.op"));
         if (!server) say("§8" + share().unavailableReason());
     }
 
     private static void line(String syntax, String key) {
-        say("§b/" + ROOT + " " + syntax + "§7 - " + tr("inventorytodo.share.cmd.help." + key));
+        String k = key.startsWith("!") ? key.substring(1) : "inventorytodo.share.cmd.help." + key;
+        say("§b/" + ROOT + " " + syntax + "§7 - " + tr(k));
+    }
+
+    // ------------------------------------------------------------------ player commands (list shown)
+
+    private static String listLabel() {
+        ShareClient.SharedList l = share().active();
+        return l == null ? tr("inventorytodo.share.personal") : l.name;
+    }
+
+    private static boolean locked() {
+        say("§c" + tr("inventorytodo.op.msg.locked"));
+        return false;
+    }
+
+    /** Count argument at index i (rows to remove / goal), or def; -1 if it is not a number */
+    private static int number(List<OpCommands.Tok> t, int i, int def) {
+        if (i >= t.size()) return def;
+        String s = t.get(i).text;
+        if (!s.matches("\\d{1,9}")) return -1;
+        return Integer.parseInt(s);
+    }
+
+    /** Text argument: a quoted argument, or everything from index i */
+    private static String textArg(List<OpCommands.Tok> t, int i, String raw, boolean allowCount) {
+        if (i >= t.size()) return null;
+        if (t.get(i).quoted) return t.get(i).text;
+        int end = raw.length();
+        if (allowCount && t.size() > i + 1 && t.get(t.size() - 1).text.matches("\\d{1,9}"))
+            end = t.get(t.size() - 2).end;
+        return raw.substring(t.get(i).start, end)
+            .trim();
+    }
+
+    private static Object parseItem(String spec) {
+        try {
+            Object st = Core.mc()
+                .parseItem(spec);
+            if (st != null) return st;
+        } catch (RuntimeException e) {
+            say(
+                "§c" + tr("inventorytodo.op.err.bad_item", spec)
+                    + (e.getMessage() == null || e.getMessage()
+                        .equals(spec) ? "" : " §7(" + e.getMessage() + ")"));
+            return null;
+        }
+        say("§c" + tr("inventorytodo.op.err.bad_item", spec));
+        return null;
+    }
+
+    private static void appendRows(List<TodoEntry> rows) {
+        Core.store()
+            .ensureLoaded();
+        Core.store().entries.addAll(rows);
+        Core.recount(
+            Core.mc()
+                .openScreen());
+        Core.store()
+            .save();
+        say("§a" + tr("inventorytodo.cmd.added", rows.size(), listLabel()));
+    }
+
+    private static void add(List<OpCommands.Tok> t, String raw) {
+        String kind = t.size() < 2 ? "" : t.get(1).text.toLowerCase(Locale.ROOT);
+        if (!Rules.canAdd()) {
+            locked();
+            return;
+        }
+        switch (kind) {
+            case "item": {
+                int count = number(t, 3, 1);
+                if (t.size() < 3 || t.size() > 4 || count < 0) {
+                    usage("add item <id> [count]");
+                    return;
+                }
+                Object st = parseItem(t.get(2).text);
+                if (st == null) return;
+                appendRows(
+                    Collections.singletonList(TodoEntry.item(st, Math.max(1, Math.min(Proto.MAX_TARGET, count)))));
+                return;
+            }
+            case "text": {
+                String text = Proto.cleanText(textArg(t, 2, raw, false));
+                if (text == null || text.trim()
+                    .isEmpty()) {
+                    usage("add text \"<text>\"");
+                    return;
+                }
+                appendRows(Collections.singletonList(TodoEntry.note(text)));
+                return;
+            }
+            case "chest":
+                chest(false);
+                return;
+            default:
+                usage("add item|text|chest ...");
+        }
+    }
+
+    /** The container the player looks at: read by the server mod, or remembered from when it was opened */
+    private static void chest(boolean remove) {
+        int[] pos = Core.mc()
+            .lookedAtBlock();
+        ShareClient sc = share();
+        if (sc.hasServerMod() && pos != null) {
+            sc.requestChest(pos, remove ? "remove" : "add");
+            return;
+        }
+        List<ContainerMemory.Held> held = pos != null ? ContainerMemory.at(pos) : ContainerMemory.last();
+        if (held == null) {
+            say("§c" + tr(pos == null ? "inventorytodo.cmd.chest.look" : "inventorytodo.cmd.chest.open_first"));
+            return;
+        }
+        List<ChestRows.Row> rows = ContainerMemory.rows(held);
+        if (rows.isEmpty()) {
+            say("§c" + tr("inventorytodo.op.err.empty_container", ""));
+            return;
+        }
+        if (!remove && rows.size() > Rules.maxChestRows()) {
+            say("§c" + tr("inventorytodo.op.err.too_many", rows.size(), Rules.maxChestRows()));
+            return;
+        }
+        List<TodoEntry> entries = new ArrayList<>();
+        for (ChestRows.Row r : rows) {
+            if (r.text != null) entries.add(TodoEntry.note(r.text));
+            else entries.add(TodoEntry.item(ContainerMemory.stackOf(r), r.count));
+        }
+        chestRows(entries, remove);
+    }
+
+    /** Adds container rows to the list shown, or removes one exactly matching row for each (from the bottom) */
+    static void chestRows(List<TodoEntry> rows, boolean remove) {
+        if (rows.isEmpty()) {
+            say("§c" + tr("inventorytodo.op.err.empty_container", ""));
+            return;
+        }
+        if (!remove) {
+            if (!Rules.canAdd()) {
+                locked();
+                return;
+            }
+            appendRows(rows);
+            return;
+        }
+        List<TodoEntry> list = Core.store().entries;
+        Set<TodoEntry> gone = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        int kept = 0;
+        for (TodoEntry want : rows) {
+            for (int k = list.size() - 1; k >= 0; k--) {
+                TodoEntry e = list.get(k);
+                if (gone.contains(e) || !same(e, want)) continue;
+                if (Rules.canDelete(e)) gone.add(e);
+                else kept++;
+                break;
+            }
+        }
+        removeRows(gone, kept);
+    }
+
+    private static boolean same(TodoEntry a, TodoEntry b) {
+        if (a.target != b.target || !String.valueOf(a.text)
+            .equals(String.valueOf(b.text))) return false;
+        if (a.item == null || b.item == null) return a.item == null && b.item == null && a.missingItemData == null;
+        try {
+            return Core.mc()
+                .sameItem(a.item, b.item);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void removeRows(Collection<TodoEntry> gone, int kept) {
+        if (!gone.isEmpty()) {
+            Core.store().entries.removeAll(gone);
+            Core.store()
+                .save();
+        }
+        if (gone.isEmpty() && kept == 0) say("§c" + tr("inventorytodo.cmd.none_matched"));
+        else say("§a" + tr("inventorytodo.cmd.removed", gone.size(), listLabel()));
+        if (kept > 0) say("§7" + tr("inventorytodo.cmd.kept_locked", kept));
+    }
+
+    private static void remove(List<OpCommands.Tok> t, String raw) {
+        String kind = t.size() < 2 ? "" : t.get(1).text.toLowerCase(Locale.ROOT);
+        Core.store()
+            .ensureLoaded();
+        List<TodoEntry> list = Core.store().entries;
+        switch (kind) {
+            case "item":
+            case "text": {
+                int max;
+                Object st = null;
+                String text = null;
+                boolean exact = false;
+                if (kind.equals("item")) {
+                    max = number(t, 3, Integer.MAX_VALUE);
+                    if (t.size() < 3 || t.size() > 4 || max < 0) {
+                        usage("remove item <id> [count]");
+                        return;
+                    }
+                    String spec = t.get(2).text;
+                    st = parseItem(spec);
+                    if (st == null) return;
+                    exact = spec.indexOf('{') >= 0 || spec.indexOf('[') >= 0;
+                } else {
+                    text = textArg(t, 2, raw, true);
+                    max = t.size() > 3 && !t.get(2).quoted ? number(t, t.size() - 1, Integer.MAX_VALUE)
+                        : number(t, 3, Integer.MAX_VALUE);
+                    if (max < 0) max = Integer.MAX_VALUE;
+                    if (text == null || text.isEmpty()) {
+                        usage("remove text \"<text>\" [count]");
+                        return;
+                    }
+                }
+                String id = st == null ? null
+                    : Core.mc()
+                        .registryId(st);
+                List<TodoEntry> gone = new ArrayList<>();
+                int kept = 0;
+                for (int k = list.size() - 1; k >= 0 && gone.size() < max; k--) {
+                    TodoEntry e = list.get(k);
+                    boolean hit;
+                    if (text != null) hit = e.item == null && e.missingItemData == null && text.equals(e.text);
+                    else if (e.item == null) hit = false;
+                    else if (exact) hit = Core.mc()
+                        .sameItem(e.item, st);
+                    else hit = id != null && id.equals(
+                        Core.mc()
+                            .registryId(e.item));
+                    if (!hit) continue;
+                    if (Rules.canDelete(e)) gone.add(e);
+                    else kept++;
+                }
+                removeRows(gone, kept);
+                return;
+            }
+            case "chest":
+                chest(true);
+                return;
+            default:
+                usage("remove item|text|chest ...");
+        }
+    }
+
+    private static void clear(List<String> t) {
+        boolean done = t.size() > 1 && t.get(1)
+            .equalsIgnoreCase("done");
+        if (t.size() > 2 || (t.size() == 2 && !done)) {
+            usage("clear [done]");
+            return;
+        }
+        Core.store()
+            .ensureLoaded();
+        List<TodoEntry> gone = new ArrayList<>();
+        int kept = 0;
+        for (TodoEntry e : Core.store().entries) {
+            if (done && !e.isDone()) continue;
+            if (Rules.canDelete(e)) gone.add(e);
+            else kept++;
+        }
+        removeRows(gone, kept);
     }
 
     // ------------------------------------------------------------------ completion
@@ -295,6 +581,11 @@ public final class Commands {
      * @return {start offset in args, candidates...}: candidates replace args from the offset
      */
     public static Completion complete(String args) {
+        return completeWith(args, Commands::candidates);
+    }
+
+    /** Completion with a candidate function (the server's OP command completion uses it too) */
+    public static Completion completeWith(String args, Function<List<String>, List<String>> candidates) {
         if (args == null) args = "";
         int start = args.lastIndexOf(' ') + 1;
         // inside an open quote: complete from the quote
@@ -305,7 +596,7 @@ public final class Commands {
             .replace("\"", "")
             .toLowerCase(Locale.ROOT);
         List<String> before = tokens(args.substring(0, start));
-        List<String> cand = candidates(before);
+        List<String> cand = candidates.apply(before);
         Completion c = new Completion(start);
         for (String s : cand) {
             String plain = s.toLowerCase(Locale.ROOT);
@@ -328,8 +619,13 @@ public final class Commands {
         List<String> out = new ArrayList<>();
         ShareClient sc = share();
         boolean server = sc.available();
+        boolean op = sc.hasServerMod() && sc.isOp();
         if (before.isEmpty()) {
             out.add("help");
+            out.add("add");
+            out.add("remove");
+            out.add("clear");
+            if (op) for (String s : OpCommands.SUBCOMMANDS) out.add(s);
             if (server) {
                 out.add("share");
                 out.add("switch");
@@ -340,6 +636,19 @@ public final class Commands {
         }
         String a = before.get(0)
             .toLowerCase(Locale.ROOT);
+        if (OpCommands.isOpCommand(a)) return op ? OpCommands.candidates(before, CLIENT_NAMES) : out;
+        if ("add".equals(a) || "remove".equals(a)) {
+            if (before.size() == 1) {
+                out.add("item");
+                out.add("text");
+                out.add("chest");
+            } else if (before.size() == 2 && "item".equalsIgnoreCase(before.get(1))) out.addAll(itemIds());
+            return out;
+        }
+        if ("clear".equals(a)) {
+            if (before.size() == 1) out.add("done");
+            return out;
+        }
         if (before.size() == 1) {
             if ("share".equals(a) && server) {
                 for (String s : new String[] { "create", "invite", "accept", "decline", "leave", "kick", "disband",
@@ -368,4 +677,49 @@ public final class Commands {
         }
         return out;
     }
+
+    private static List<String> itemIdCache;
+
+    /** Registry ids of every item (completion) */
+    static List<String> itemIds() {
+        if (itemIdCache == null) {
+            Set<String> ids = new java.util.TreeSet<>();
+            try {
+                for (Object st : Core.mc()
+                    .allItems()) {
+                    String id = Core.mc()
+                        .registryId(st);
+                    if (id != null) ids.add(id);
+                }
+            } catch (Throwable ignored) {}
+            itemIdCache = new ArrayList<>(ids);
+        }
+        return itemIdCache;
+    }
+
+    private static final OpCommands.Names CLIENT_NAMES = new OpCommands.Names() {
+
+        @Override
+        public Collection<String> players() {
+            return Core.mc()
+                .onlinePlayerNames();
+        }
+
+        @Override
+        public Collection<String> lists() {
+            List<String> out = new ArrayList<>();
+            for (ShareClient.SharedList l : share().lists()) out.add(l.name);
+            return out;
+        }
+
+        @Override
+        public Collection<String> items() {
+            return itemIds();
+        }
+
+        @Override
+        public Collection<String> dimensions() {
+            return java.util.Arrays.asList("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end");
+        }
+    };
 }

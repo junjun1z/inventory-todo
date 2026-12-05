@@ -147,6 +147,8 @@ public final class TodoStore {
                     .getAsInt() : 0;
                 e.manualDone = o.has("done") && o.get("done")
                     .getAsBoolean();
+                e.op = o.has("op") && o.get("op")
+                    .getAsBoolean();
                 if (o.has("item")) {
                     e.item = readItem(o);
                     // Items that no longer exist (e.g. mod removed) are kept as text rows
@@ -180,6 +182,7 @@ public final class TodoStore {
             o.addProperty("text", e.text == null ? "" : e.text);
             o.addProperty("target", e.target);
             o.addProperty("done", e.manualDone);
+            if (e.op) o.addProperty("op", true);
             if (e.item != null) writeItem(o, e.item);
             else if (e.missingItemData != null) o.addProperty("missing", e.missingItemData);
             arr.add(o);

@@ -116,7 +116,9 @@ public final class ShareNet {
 
     static void serverStarted() {
         SERVER_IN.clear();
-        ShareServer.INSTANCE = ShareServer.start(host(MinecraftServer.getServer()));
+        MinecraftServer server = MinecraftServer.getServer();
+        ShareServer.INSTANCE = ShareServer.start(host(server), new ServerGameImpl(server));
+        ServerGameImpl.registerCommand(server);
     }
 
     static void serverStopping() {

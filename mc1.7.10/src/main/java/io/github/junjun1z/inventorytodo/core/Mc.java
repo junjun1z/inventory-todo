@@ -200,4 +200,73 @@ public final class Mc {
         if (target.hasTagCompound()) return ItemStack.areItemStackTagsEqual(target, st);
         return ignoreNbt || !st.hasTagCompound();
     }
+
+    // ---- commands (1.4) ----
+
+    /** Block under the crosshair {x, y, z}, or null */
+    public int[] lookedAtBlock() {
+        net.minecraft.util.MovingObjectPosition h = mc().objectMouseOver;
+        if (h == null || h.typeOfHit != net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK) return null;
+        return new int[] { h.blockX, h.blockY, h.blockZ };
+    }
+
+    public boolean isContainerScreen(Object screen) {
+        return screen instanceof net.minecraft.client.gui.inventory.GuiContainer;
+    }
+
+    /** The player's own inventory screen (also creative) */
+    public boolean isPlayerInventory(Object screen) {
+        return screen instanceof net.minecraft.client.gui.inventory.GuiInventory
+            || screen instanceof net.minecraft.client.gui.inventory.GuiContainerCreative;
+    }
+
+    /** Stacks in the non-player slots of a container screen */
+    public List<Object> containerStacks(Object screen) {
+        List<Object> out = new ArrayList<>();
+        if (!(screen instanceof net.minecraft.client.gui.inventory.GuiContainer) || mc().thePlayer == null) return out;
+        net.minecraft.client.gui.inventory.GuiContainer gui = (net.minecraft.client.gui.inventory.GuiContainer) screen;
+        if (gui.inventorySlots == null) return out;
+        for (Object o : gui.inventorySlots.inventorySlots) {
+            if (!(o instanceof net.minecraft.inventory.Slot)) continue;
+            net.minecraft.inventory.Slot slot = (net.minecraft.inventory.Slot) o;
+            if (slot.inventory == mc().thePlayer.inventory || slot instanceof net.minecraft.inventory.SlotCrafting)
+                continue;
+            ItemStack st = slot.getStack();
+            if (st != null) out.add(st);
+        }
+        return out;
+    }
+
+    public String displayName(Object stack) {
+        return s(stack).getDisplayName();
+    }
+
+    /** Same item, damage and NBT */
+    public boolean sameItem(Object a, Object b) {
+        ItemStack x = s(a), y = s(b);
+        return x.getItem() == y.getItem() && x.getItemDamage() == y.getItemDamage()
+            && ItemStack.areItemStackTagsEqual(x, y);
+    }
+
+    /** One stack per registered item (completion of item ids) */
+    public List<Object> allItems() {
+        List<Object> out = new ArrayList<>();
+        for (Object o : Item.itemRegistry) if (o instanceof Item) out.add(new ItemStack((Item) o));
+        return out;
+    }
+
+    /**
+     * Stack for {@code id}, {@code id:meta}, {@code id{nbt}} or {@code id:meta{nbt}}; IllegalArgumentException if not
+     * an item
+     */
+    public Object parseItem(String spec) {
+        return io.github.junjun1z.inventorytodo.ServerGameImpl.parseStack(spec);
+    }
+
+    /** Opens the player's inventory screen */
+    public boolean openInventory() {
+        if (mc().thePlayer == null) return false;
+        mc().displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc().thePlayer));
+        return true;
+    }
 }

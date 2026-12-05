@@ -1,7 +1,7 @@
 package io.github.junjun1z.inventorytodo.share;
 
-import java.io.Reader;
 import java.io.Writer;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +15,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -27,9 +28,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 
 /**
- * Server side of the shared lists. Independent of Minecraft: the loader glue forwards messages and player events
- * and provides a {@link Host}. Rows keep the item data string sent by the clients (the server never parses items).
- * All public methods are synchronized (the integrated server runs on its own thread).
+ * Server side of the shared lists, the server settings and the OP commands' targets. Independent of Minecraft: the
+ * loader glue forwards messages and player events and provides a {@link Host} (and a {@link ServerGame} for the
+ * OP commands). Rows keep the item data string sent by the clients. All public methods are synchronized (the
+ * integrated server runs on its own thread).
  */
 public final class ShareServer {
 
@@ -61,6 +63,10 @@ public final class ShareServer {
     }
 
     public static final long INVITE_MS = 5 * 60 * 1000L;
+    /** Players without the mod are kicked this long after joining when requireMod is on */
+    public static final long REQUIRE_MOD_GRACE_MS = 15_000L;
+    /** Client feature level that understands OP rows and personal list mirrors */
+    public static final int FEATURES = 2;
 
     /** Running server (dedicated or integrated), set by the loader glue */
     public static volatile ShareServer INSTANCE;
@@ -72,7 +78,10 @@ public final class ShareServer {
 
         String id, text = "", item, iid;
         int target;
-        boolean done;
+        boolean done, op;
+        /** Personal list mirrors: done right now (goal reached or ticked) and the player's count */
+        transient boolean doneNow;
+        transient int have;
 
         JsonObject json() {
             JsonObject o = new JsonObject();
@@ -82,6 +91,7 @@ public final class ShareServer {
             o.addProperty("done", done);
             if (item != null) o.addProperty("item", item);
             if (iid != null) o.addProperty("iid", iid);
+            if (op) o.addProperty("op", true);
             return o;
         }
 
@@ -93,6 +103,19 @@ public final class ShareServer {
             r.done = Proto.bool(o, "done", false);
             r.item = Proto.str(o, "item", null);
             r.iid = Proto.str(o, "iid", null);
+            r.op = Proto.bool(o, "op", false);
+            return r;
+        }
+
+        Row copy() {
+            Row r = new Row();
+            r.id = id;
+            r.text = text;
+            r.item = item;
+            r.iid = iid;
+            r.target = target;
+            r.done = done;
+            r.op = op;
             return r;
         }
     }
@@ -100,10 +123,17 @@ public final class ShareServer {
     static final class SList {
 
         String id, name;
+        /** null = managed by the server (made by an OP): no owner, members cannot leave or invite */
         UUID owner;
+        /** Made by "opshare createfor": the player whose own list this is */
+        UUID forPlayer;
         /** member -> last known name, in joining order */
         final LinkedHashMap<UUID, String> members = new LinkedHashMap<>();
         final List<Row> rows = new ArrayList<>();
+
+        boolean managed() {
+            return owner == null;
+        }
 
         Row row(String rowId) {
             for (Row r : rows) if (r.id.equals(rowId)) return r;
@@ -129,25 +159,113 @@ public final class ShareServer {
         }
     }
 
-    /** Server config (config/inventorytodo/server.json) */
+    /**
+     * Server settings: config/inventorytodo/server.json, overridden by {@code <world>/data/inventorytodo/settings.json}
+     * (written by /invtodo opconfig, so maps can ship their settings).
+     */
     public static final class Config {
 
-        public boolean enabled = true;
+        public boolean requireMod = false;
+        public boolean playersCanEdit = true;
+        public boolean playersCanDeleteOpRows = false;
+        public boolean playersCanEditOpRows = false;
+        public boolean opRowsManualDone = false;
+        public boolean deleteDoneOpRows = true;
+        public boolean autoRemoveDoneOpRows = false;
+        public boolean allowSendRows = true;
+        public boolean sharedLists = true;
         public int maxListsPerPlayer = 10;
         public int maxRowsPerList = 200;
+        public int maxChestRows = 30;
+
+        /** Setting names in display order */
+        public static final String[] KEYS = { "requireMod", "playersCanEdit", "playersCanDeleteOpRows",
+            "playersCanEditOpRows", "opRowsManualDone", "deleteDoneOpRows", "autoRemoveDoneOpRows", "allowSendRows",
+            "sharedLists", "maxListsPerPlayer", "maxRowsPerList", "maxChestRows" };
+
+        /** Exact setting name for a name typed in any case, or null */
+        public static String key(String typed) {
+            for (String k : KEYS) if (k.equalsIgnoreCase(typed)) return k;
+            return null;
+        }
+
+        public static boolean isBool(String key) {
+            try {
+                return Config.class.getField(key)
+                    .getType() == boolean.class;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        public static int[] range(String key) {
+            if ("maxListsPerPlayer".equals(key)) return new int[] { 1, 1000 };
+            if ("maxChestRows".equals(key)) return new int[] { 1, 1000 };
+            return new int[] { 1, 10000 };
+        }
+
+        public String get(String key) {
+            try {
+                return String.valueOf(
+                    Config.class.getField(key)
+                        .get(this));
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        /** Sets a value from JSON; ignores unknown keys and wrong types */
+        void set(String key, JsonElement v) {
+            try {
+                Field f = Config.class.getField(key);
+                if (!v.isJsonPrimitive()) return;
+                if (f.getType() == boolean.class) {
+                    if (v.getAsJsonPrimitive()
+                        .isBoolean()) f.setBoolean(this, v.getAsBoolean());
+                } else if (f.getType() == int.class) {
+                    int[] r = range(key);
+                    f.setInt(this, Math.max(r[0], Math.min(r[1], v.getAsInt())));
+                }
+            } catch (Exception ignored) {}
+        }
+
+        void apply(JsonObject o) {
+            if (o == null) return;
+            // 1.3 name of sharedLists
+            if (o.has("enabled") && !o.has("sharedLists")) set("sharedLists", o.get("enabled"));
+            for (String k : KEYS) if (o.has(k)) set(k, o.get(k));
+        }
+
+        JsonObject json() {
+            JsonObject o = new JsonObject();
+            for (String k : KEYS) {
+                if (isBool(k)) o.addProperty(k, Boolean.parseBoolean(get(k)));
+                else o.addProperty(k, Integer.parseInt(get(k)));
+            }
+            return o;
+        }
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .create();
 
     private final Host host;
+    /** OP commands' access to the game (null in offline tests of the share logic) */
+    public final ServerGame game;
     private Config cfg = new Config();
+    /** Settings stored in the world (only the keys set there) */
+    private JsonObject worldSettings = new JsonObject();
     final Map<String, SList> lists = new LinkedHashMap<>();
-    /** Players whose client has the mod (said hello with our protocol) */
-    private final Set<UUID> modded = new LinkedHashSet<>();
+    /** Players whose client has the mod (said hello with our protocol) -> client feature level */
+    private final Map<UUID, Integer> modded = new LinkedHashMap<>();
     /** Item counts of online players: player -> row id -> count */
     private final Map<UUID, Map<String, Integer>> counts = new HashMap<>();
     private final Map<UUID, List<Invite>> invites = new HashMap<>();
+    /** Personal lists of online players with the mod (sent by their clients) */
+    final Map<UUID, List<Row>> personal = new HashMap<>();
+    private final Map<UUID, List<Row>> personalIn = new HashMap<>();
+    /** When an online player was first seen (requireMod) */
+    private final Map<UUID, Long> firstSeen = new HashMap<>();
     /** Development: fake members that count as online (never set in release builds) */
     private final Map<UUID, String> fakeOnline = new HashMap<>();
     private boolean dirty;
@@ -155,12 +273,21 @@ public final class ShareServer {
     public java.util.function.LongSupplier clock = System::currentTimeMillis;
 
     public ShareServer(Host host) {
+        this(host, null);
+    }
+
+    public ShareServer(Host host, ServerGame game) {
         this.host = host;
+        this.game = game;
+    }
+
+    public static ShareServer start(Host host) {
+        return start(host, null);
     }
 
     /** Creates the server logic, reads config and data, and starts the server self-test hook if requested */
-    public static ShareServer start(Host host) {
-        ShareServer s = new ShareServer(host);
+    public static ShareServer start(Host host, ServerGame game) {
+        ShareServer s = new ShareServer(host, game);
         s.loadConfig();
         s.load();
         try {
@@ -177,7 +304,7 @@ public final class ShareServer {
         return s;
     }
 
-    private static void log(String s) {
+    static void log(String s) {
         System.out.println("[Inventory ToDo] " + s);
     }
 
@@ -185,26 +312,82 @@ public final class ShareServer {
         return cfg;
     }
 
+    Host host() {
+        return host;
+    }
+
     // ------------------------------------------------------------------ persistence
 
-    private void loadConfig() {
-        Path f = host.configFile();
+    private static JsonObject readJson(Path f) {
         try {
-            if (Files.exists(f)) {
-                try (Reader r = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
-                    Config c = GSON.fromJson(r, Config.class);
-                    if (c != null) cfg = c;
-                }
-            }
-            cfg.maxListsPerPlayer = Math.max(1, Math.min(1000, cfg.maxListsPerPlayer));
-            cfg.maxRowsPerList = Math.max(1, Math.min(10000, cfg.maxRowsPerList));
-            Files.createDirectories(f.getParent());
-            try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) {
-                GSON.toJson(cfg, w);
-            }
+            if (!Files.exists(f)) return null;
+            return Proto.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
         } catch (Exception e) {
-            log("could not read/write " + f + ": " + e);
+            log("could not read " + f + ": " + e);
+            return null;
         }
+    }
+
+    private static void writeJson(Path f, JsonElement o) {
+        try {
+            Files.createDirectories(f.getParent());
+            Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                GSON.toJson(o, w);
+            }
+            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            log("could not write " + f + ": " + e);
+        }
+    }
+
+    private Path worldSettingsFile() {
+        return host.dataDir()
+            .resolve("settings.json");
+    }
+
+    private void loadConfig() {
+        Config c = new Config();
+        Path f = host.configFile();
+        c.apply(readJson(f));
+        writeJson(f, c.json()); // writes new settings with their defaults
+        JsonObject w = readJson(worldSettingsFile());
+        worldSettings = w == null ? new JsonObject() : w;
+        c.apply(worldSettings);
+        cfg = c;
+    }
+
+    /**
+     * Changes one setting (OP command): stored in the world, sent to every client.
+     *
+     * @return null if done, otherwise the translation key of the problem
+     */
+    public synchronized String setSetting(String typedKey, String value) {
+        String key = Config.key(typedKey);
+        if (key == null) return "inventorytodo.op.config.unknown";
+        JsonPrimitive v;
+        if (Config.isBool(key)) {
+            String s = value.toLowerCase(Locale.ROOT);
+            if (s.equals("true") || s.equals("on") || s.equals("yes") || s.equals("1")) v = new JsonPrimitive(true);
+            else if (s.equals("false") || s.equals("off") || s.equals("no") || s.equals("0"))
+                v = new JsonPrimitive(false);
+            else return "inventorytodo.op.config.bad_bool";
+        } else {
+            int n;
+            try {
+                n = Integer.parseInt(value.trim());
+            } catch (NumberFormatException e) {
+                return "inventorytodo.op.config.bad_number";
+            }
+            int[] r = Config.range(key);
+            if (n < r[0] || n > r[1]) return "inventorytodo.op.config.bad_number";
+            v = new JsonPrimitive(n);
+        }
+        cfg.set(key, v);
+        worldSettings.add(key, v);
+        writeJson(worldSettingsFile(), worldSettings);
+        sendConfigToAll();
+        return null;
     }
 
     private Path dataFile() {
@@ -212,12 +395,18 @@ public final class ShareServer {
             .resolve("shared.json");
     }
 
-    private void load() {
-        Path f = dataFile();
-        if (!Files.exists(f)) return;
+    private static UUID uuid(String s) {
         try {
-            String s = new String(Files.readAllBytes(f), StandardCharsets.UTF_8);
-            JsonObject root = Proto.parse(s);
+            return s == null || s.isEmpty() ? null : UUID.fromString(s);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void load() {
+        JsonObject root = readJson(dataFile());
+        if (root == null) return;
+        try {
             for (JsonElement el : Proto.arr(root, "lists")) {
                 if (!el.isJsonObject()) continue;
                 JsonObject o = el.getAsJsonObject();
@@ -226,19 +415,18 @@ public final class ShareServer {
                 l.name = Proto.str(o, "name", "?");
                 for (JsonElement m : Proto.arr(o, "members")) {
                     JsonObject mo = m.getAsJsonObject();
-                    try {
-                        l.members.put(UUID.fromString(Proto.str(mo, "uuid", "")), Proto.str(mo, "name", "?"));
-                    } catch (Exception ignored) {}
+                    UUID u = uuid(Proto.str(mo, "uuid", ""));
+                    if (u != null) l.members.put(u, Proto.str(mo, "name", "?"));
                 }
-                try {
-                    l.owner = UUID.fromString(Proto.str(o, "owner", ""));
-                } catch (Exception e) {
-                    l.owner = null;
+                boolean managed = Proto.bool(o, "managed", false);
+                l.owner = managed ? null : uuid(Proto.str(o, "owner", ""));
+                l.forPlayer = uuid(Proto.str(o, "forPlayer", ""));
+                if (!managed) {
+                    if (l.members.isEmpty()) continue;
+                    if (l.owner == null || !l.members.containsKey(l.owner)) l.owner = l.members.keySet()
+                        .iterator()
+                        .next();
                 }
-                if (l.members.isEmpty()) continue;
-                if (l.owner == null || !l.members.containsKey(l.owner)) l.owner = l.members.keySet()
-                    .iterator()
-                    .next();
                 for (JsonElement r : Proto.arr(o, "rows")) {
                     JsonObject c = Proto.cleanRow(r);
                     if (c == null) continue;
@@ -249,7 +437,7 @@ public final class ShareServer {
                 lists.put(l.id, l);
             }
         } catch (Exception e) {
-            log("could not read " + f + ": " + e);
+            log("could not read " + dataFile() + ": " + e);
         }
     }
 
@@ -262,7 +450,9 @@ public final class ShareServer {
             JsonObject o = new JsonObject();
             o.addProperty("id", l.id);
             o.addProperty("name", l.name);
-            o.addProperty("owner", l.owner.toString());
+            if (l.owner != null) o.addProperty("owner", l.owner.toString());
+            if (l.managed()) o.addProperty("managed", true);
+            if (l.forPlayer != null) o.addProperty("forPlayer", l.forPlayer.toString());
             JsonArray mem = new JsonArray();
             for (Map.Entry<UUID, String> m : l.members.entrySet()) {
                 if (fakeOnline.containsKey(m.getKey())) continue;
@@ -283,17 +473,7 @@ public final class ShareServer {
         JsonObject root = new JsonObject();
         root.addProperty("format", 1);
         root.add("lists", arr);
-        Path f = dataFile();
-        try {
-            Files.createDirectories(f.getParent());
-            Path tmp = f.resolveSibling("shared.json.tmp");
-            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                GSON.toJson(root, w);
-            }
-            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
-        } catch (Exception e) {
-            log("could not save " + f + ": " + e);
-        }
+        writeJson(dataFile(), root);
     }
 
     public synchronized void stop() {
@@ -307,28 +487,41 @@ public final class ShareServer {
         return fakeOnline.containsKey(p) || host.name(p) != null;
     }
 
-    private String nameOf(UUID p) {
+    String nameOf(UUID p) {
         String n = host.name(p);
         if (n == null) n = fakeOnline.get(p);
         return n;
     }
 
-    private void send(UUID p, JsonObject msg) {
-        if (modded.contains(p)) host.send(p, Proto.json(msg));
+    synchronized boolean isModded(UUID p) {
+        return p != null && modded.containsKey(p);
     }
 
-    private void tell(UUID p, String key, String... args) {
+    private void send(UUID p, JsonObject msg) {
+        if (modded.containsKey(p)) host.send(p, Proto.json(msg));
+    }
+
+    void tell(UUID p, String key, String... args) {
+        tellColor(p, null, key, args);
+    }
+
+    /** Chat line for a player with the mod; color: a legacy formatting code (null = yellow) */
+    void tellColor(UUID p, String color, String key, String... args) {
         JsonObject m = Proto.msg("msg");
         m.addProperty("key", key);
         m.add("args", Proto.strings(args));
+        if (color != null) m.addProperty("c", color);
         send(p, m);
     }
 
     /** A player left the server: drop their counts and update the lists they are in */
     public synchronized void onLogout(UUID p) {
-        boolean wasModded = modded.remove(p);
+        boolean wasModded = modded.remove(p) != null;
         counts.remove(p);
         invites.remove(p);
+        personal.remove(p);
+        personalIn.remove(p);
+        firstSeen.remove(p);
         if (!wasModded) return;
         for (SList l : listsOf(p)) {
             sendList(l);
@@ -337,12 +530,27 @@ public final class ShareServer {
         sendPlayers();
     }
 
-    /** Called about once per second: expires invites, saves */
+    /** Called about once per second: expires invites, kicks players without the mod (requireMod), saves */
     public synchronized void tick() {
         long now = clock.getAsLong();
         for (List<Invite> l : invites.values()) {
             Iterator<Invite> it = l.iterator();
             while (it.hasNext()) if (it.next().expires < now) it.remove();
+        }
+        Collection<UUID> on = host.online();
+        firstSeen.keySet()
+            .retainAll(new HashSet<>(on));
+        for (UUID p : on) {
+            Long seen = firstSeen.get(p);
+            if (seen == null) firstSeen.put(p, seen = now);
+            if (cfg.requireMod && game != null && !modded.containsKey(p) && now - seen >= REQUIRE_MOD_GRACE_MS) {
+                try {
+                    game.kick(p, ServerLang.tr("inventorytodo.op.kick_no_mod"));
+                } catch (Throwable t) {
+                    log("could not kick " + p + ": " + t);
+                }
+                firstSeen.put(p, now); // try again later if the kick did not work
+            }
         }
         save();
     }
@@ -361,11 +569,30 @@ public final class ShareServer {
         if (m == null) return;
         String t = Proto.str(m, "t", "");
         if ("hello".equals(t)) {
-            hello(p, Proto.num(m, "p", 0));
+            hello(p, Proto.num(m, "p", 0), Proto.num(m, "f", 1));
             return;
         }
-        if (!modded.contains(p)) return;
-        if (!cfg.enabled) return;
+        if (!modded.containsKey(p)) return;
+        try {
+            // independent of the shared lists switch
+            switch (t) {
+                case "personal":
+                    personal(p, m);
+                    return;
+                case "cmd":
+                    command(p, Proto.str(m, "line", ""));
+                    return;
+                case "chest":
+                    chestRequest(p, m);
+                    return;
+                default:
+                    break;
+            }
+        } catch (RuntimeException e) {
+            log("bad message from " + p + ": " + e);
+            return;
+        }
+        if (!cfg.sharedLists) return;
         String name = host.name(p);
         if (name != null) for (SList l : listsOf(p)) l.members.put(p, name);
         try {
@@ -411,22 +638,40 @@ public final class ShareServer {
         }
     }
 
-    private void hello(UUID p, int proto) {
-        JsonObject h = Proto.msg("hello");
-        h.addProperty("p", Proto.PROTO);
-        JsonObject c = new JsonObject();
-        c.addProperty("enabled", cfg.enabled);
+    /** Settings as the clients get them (also the 1.3 names enabled / maxLists / maxRows) */
+    private JsonObject cfgJson(UUID p) {
+        JsonObject c = cfg.json();
+        c.addProperty("enabled", cfg.sharedLists);
         c.addProperty("maxLists", cfg.maxListsPerPlayer);
         c.addProperty("maxRows", cfg.maxRowsPerList);
-        h.add("cfg", c);
+        boolean op = false;
+        try {
+            op = game != null && game.isOp(p);
+        } catch (Throwable ignored) {}
+        c.addProperty("op", op);
+        return c;
+    }
+
+    private void sendConfigToAll() {
+        for (UUID u : modded.keySet()) {
+            JsonObject m = Proto.msg("cfg");
+            m.add("cfg", cfgJson(u));
+            send(u, m);
+        }
+    }
+
+    private void hello(UUID p, int proto, int features) {
+        JsonObject h = Proto.msg("hello");
+        h.addProperty("p", Proto.PROTO);
+        h.add("cfg", cfgJson(p));
         if (proto != Proto.PROTO) {
             // different protocol: tell the client ours, nothing else
             host.send(p, Proto.json(h));
             return;
         }
-        modded.add(p);
+        modded.put(p, features);
         send(p, h);
-        if (!cfg.enabled) return;
+        if (!cfg.sharedLists) return;
         String name = host.name(p);
         for (SList l : listsOf(p)) {
             if (name != null) l.members.put(p, name);
@@ -434,6 +679,67 @@ public final class ShareServer {
             sendCounts(l);
         }
         sendPlayers();
+    }
+
+    /** A client's personal list (in parts), kept so OP commands can work on it */
+    private void personal(UUID p, JsonObject m) {
+        int part = Proto.num(m, "part", 0), parts = Math.max(1, Proto.num(m, "parts", 1));
+        List<Row> in = part == 0 ? new ArrayList<>() : personalIn.get(p);
+        if (in == null) return;
+        for (JsonElement el : Proto.arr(m, "rows")) {
+            JsonObject c = Proto.cleanRow(el);
+            if (c == null || !c.has("id")) continue;
+            Row r = Row.of(c);
+            JsonObject o = el.getAsJsonObject();
+            r.doneNow = Proto.bool(o, "d", false);
+            r.have = Proto.num(o, "have", 0);
+            in.add(r);
+        }
+        if (part + 1 >= parts) {
+            personal.put(p, in);
+            personalIn.remove(p);
+        } else personalIn.put(p, in);
+    }
+
+    /** An OP command typed by a player with the mod (the client sends it here instead of running it) */
+    private void command(UUID p, String line) {
+        if (game == null) return;
+        Object src = game.playerSource(p);
+        if (src == null) return;
+        if (!game.isOp(p)) {
+            tellColor(p, "c", "inventorytodo.op.no_permission");
+            return;
+        }
+        OpCommands.run(this, src, line);
+    }
+
+    /** Player "add chest" / "remove chest" with a server: reads the container the player looks at */
+    private void chestRequest(UUID p, JsonObject m) {
+        if (game == null) return;
+        Object src = game.playerSource(p);
+        if (src == null) return;
+        JsonObject r = Proto.msg("chest");
+        r.addProperty("mode", Proto.str(m, "mode", "add"));
+        int x = Proto.num(m, "x", 0), y = Proto.num(m, "y", 0), z = Proto.num(m, "z", 0);
+        try {
+            double[] pos = game.position(src);
+            double dx = x + 0.5 - pos[0], dy = y + 0.5 - pos[1], dz = z + 0.5 - pos[2];
+            if (dx * dx + dy * dy + dz * dz > 10 * 10) throw new OpCommands.Fail("inventorytodo.op.err.too_far");
+            List<ChestRows.Row> rows = OpCommands.readChest(this, src, x, y, z, null);
+            JsonArray out = new JsonArray();
+            for (Row row : OpCommands.toRows(this, rows)) {
+                row.id = null;
+                JsonObject o = row.json();
+                o.remove("id");
+                o.remove("op");
+                out.add(o);
+            }
+            r.add("rows", out);
+        } catch (OpCommands.Fail f) {
+            r.addProperty("err", f.key);
+            r.add("args", Proto.strings(f.args));
+        }
+        send(p, r);
     }
 
     private SList memberList(UUID p, JsonObject m) {
@@ -445,6 +751,10 @@ public final class ShareServer {
     private SList ownedList(UUID p, JsonObject m) {
         SList l = memberList(p, m);
         if (l == null) return null;
+        if (l.managed()) {
+            tell(p, "inventorytodo.op.msg.managed", l.name);
+            return null;
+        }
         if (!p.equals(l.owner)) {
             tell(p, "inventorytodo.share.msg.not_owner", l.name);
             return null;
@@ -452,7 +762,7 @@ public final class ShareServer {
         return l;
     }
 
-    private SList byName(String name) {
+    SList byName(String name) {
         for (SList l : lists.values()) if (l.name.equalsIgnoreCase(name)) return l;
         return null;
     }
@@ -480,11 +790,17 @@ public final class ShareServer {
         return true;
     }
 
+    private String newListId() {
+        String id;
+        do id = Proto.newId(); while (lists.containsKey(id));
+        return id;
+    }
+
     private void create(UUID p, JsonObject m) {
         String name = checkName(p, Proto.str(m, "name", ""), null);
         if (name == null || !roomForList(p)) return;
         SList l = new SList();
-        do l.id = Proto.newId(); while (lists.containsKey(l.id));
+        l.id = newListId();
         l.name = name;
         l.owner = p;
         l.members.put(p, host.name(p) == null ? "?" : host.name(p));
@@ -509,7 +825,7 @@ public final class ShareServer {
         changed(l);
     }
 
-    /** Appends rows (fresh ids, not done); returns how many fit */
+    /** Appends rows from a player (fresh ids, not done, never OP rows); returns how many fit */
     private int appendRows(UUID p, SList l, JsonArray rows) {
         int added = 0;
         boolean full = false;
@@ -522,6 +838,7 @@ public final class ShareServer {
             }
             Row r = Row.of(c);
             r.done = false;
+            r.op = false;
             r.id = freshId(l, r.id);
             l.rows.add(r);
             added++;
@@ -532,7 +849,7 @@ public final class ShareServer {
 
     private String freshId(SList l, String wanted) {
         String id = wanted;
-        while (id == null || !Proto.isId(id) || l.row(id) != null || rowAnywhere(id)) id = Proto.newId();
+        while (id == null || !Proto.isId(id) || (l != null && l.row(id) != null) || rowAnywhere(id)) id = Proto.newId();
         return id;
     }
 
@@ -541,10 +858,31 @@ public final class ShareServer {
         return false;
     }
 
+    /** Sum of the online members' counts of a row */
+    private int have(SList l, Row r) {
+        long n = 0;
+        for (UUID u : l.members.keySet()) {
+            if (!online(u) || (!modded.containsKey(u) && !fakeOnline.containsKey(u))) continue;
+            Map<String, Integer> c = counts.get(u);
+            Integer v = c == null ? null : c.get(r.id);
+            if (v != null) n += v;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, n);
+    }
+
+    boolean isDone(SList l, Row r) {
+        return r.done || (r.item != null && r.target > 0 && have(l, r) >= r.target);
+    }
+
+    /** May a member delete this OP row? */
+    private boolean canDeleteOp(SList l, Row r) {
+        return cfg.playersCanDeleteOpRows || ((cfg.deleteDoneOpRows || cfg.autoRemoveDoneOpRows) && isDone(l, r));
+    }
+
     private void ops(UUID p, JsonObject m) {
         SList l = memberList(p, m);
         if (l == null) return;
-        boolean full = false;
+        boolean full = false, refused = false;
         for (JsonElement el : Proto.arr(m, "ops")) {
             if (!el.isJsonObject()) continue;
             JsonObject op = el.getAsJsonObject();
@@ -557,6 +895,7 @@ public final class ShareServer {
                     continue;
                 }
                 Row r = Row.of(c);
+                r.op = false;
                 r.id = freshId(l, r.id);
                 String after = Proto.str(op, "after", "");
                 int at = after.isEmpty() ? 0 : l.index(after) + 1;
@@ -564,18 +903,38 @@ public final class ShareServer {
                 l.rows.add(Math.min(at, l.rows.size()), r);
             } else if ("del".equals(kind)) {
                 int i = l.index(Proto.str(op, "id", ""));
-                if (i >= 0) l.rows.remove(i);
+                if (i < 0) continue;
+                Row r = l.rows.get(i);
+                if (r.op && !canDeleteOp(l, r)) {
+                    refused = true;
+                    continue;
+                }
+                l.rows.remove(i);
             } else if ("set".equals(kind)) {
                 Row r = l.row(Proto.str(op, "id", ""));
                 if (r == null) continue;
-                if (op.has("text")) r.text = Proto.cleanText(Proto.str(op, "text", ""));
-                if (op.has("target")) r.target = Math.max(0, Math.min(Proto.MAX_TARGET, Proto.num(op, "target", 0)));
-                if (op.has("done")) r.done = Proto.bool(op, "done", false);
+                boolean edit = !r.op || cfg.playersCanEditOpRows, tick = !r.op || cfg.opRowsManualDone;
+                if (op.has("text")) {
+                    String text = Proto.cleanText(Proto.str(op, "text", ""));
+                    if (edit) r.text = text;
+                    else refused |= !text.equals(r.text);
+                }
+                if (op.has("target")) {
+                    int target = Math.max(0, Math.min(Proto.MAX_TARGET, Proto.num(op, "target", 0)));
+                    if (edit) r.target = target;
+                    else refused |= target != r.target;
+                }
+                if (op.has("done")) {
+                    boolean done = Proto.bool(op, "done", false);
+                    if (tick) r.done = done;
+                    else refused |= done != r.done;
+                }
             } else if ("order".equals(kind)) {
                 reorder(l, Proto.arr(op, "ids"));
             }
         }
         if (full) tell(p, "inventorytodo.share.msg.list_full", l.name, String.valueOf(cfg.maxRowsPerList));
+        if (refused) tell(p, "inventorytodo.op.msg.locked");
         dirty = true;
         changed(l);
     }
@@ -628,9 +987,13 @@ public final class ShareServer {
     private void invite(UUID p, JsonObject m) {
         SList l = memberList(p, m);
         if (l == null) return;
+        if (l.managed()) {
+            tell(p, "inventorytodo.op.msg.managed", l.name);
+            return;
+        }
         String who = Proto.str(m, "player", "");
         UUID target = host.byName(who);
-        if (target == null || !modded.contains(target)) {
+        if (target == null || !modded.containsKey(target)) {
             tell(p, "inventorytodo.share.msg.no_mod_player", who);
             return;
         }
@@ -682,6 +1045,10 @@ public final class ShareServer {
     private void leave(UUID p, String id) {
         SList l = lists.get(id);
         if (l == null || !l.members.containsKey(p)) return;
+        if (l.managed()) {
+            tell(p, "inventorytodo.op.msg.managed", l.name);
+            return;
+        }
         String who = l.members.remove(p);
         removedFor(p, l, "left");
         if (realMembers(l) == 0) {
@@ -712,7 +1079,7 @@ public final class ShareServer {
             .next();
     }
 
-    private UUID memberByName(SList l, String name) {
+    UUID memberByName(SList l, String name) {
         for (Map.Entry<UUID, String> e : l.members.entrySet()) if (e.getValue()
             .equalsIgnoreCase(name)) return e.getKey();
         return null;
@@ -777,6 +1144,301 @@ public final class ShareServer {
         send(p, r);
     }
 
+    // ------------------------------------------------------------------ OP actions (OpCommands)
+
+    /** Rows an OP command works on: a shared list or the personal list of an online player */
+    abstract class Target {
+
+        /** Label for messages (a nested translation key argument) */
+        abstract String label();
+
+        abstract List<Row> rows();
+
+        abstract boolean done(Row r);
+
+        abstract int have(Row r);
+
+        /** Appends OP rows at the bottom */
+        abstract void add(List<Row> rows);
+
+        abstract void remove(Collection<Row> rows);
+
+        abstract void setDone(Collection<Row> rows, boolean done);
+
+        /** Tells the player(s) of this list */
+        abstract void notice(String key, String... args);
+    }
+
+    final class ListTarget extends Target {
+
+        final SList l;
+
+        ListTarget(SList l) {
+            this.l = l;
+        }
+
+        @Override
+        String label() {
+            return ServerLang.nested("inventorytodo.op.label.shared", l.name);
+        }
+
+        @Override
+        List<Row> rows() {
+            return l.rows;
+        }
+
+        @Override
+        boolean done(Row r) {
+            return isDone(l, r);
+        }
+
+        @Override
+        int have(Row r) {
+            return ShareServer.this.have(l, r);
+        }
+
+        @Override
+        void add(List<Row> rows) {
+            for (Row r : rows) {
+                r.id = freshId(l, null);
+                r.op = true;
+                r.done = false;
+                l.rows.add(r);
+            }
+            dirty = true;
+            changed(l);
+            sendCounts(l);
+        }
+
+        @Override
+        void remove(Collection<Row> rows) {
+            l.rows.removeAll(rows);
+            dirty = true;
+            changed(l);
+        }
+
+        @Override
+        void setDone(Collection<Row> rows, boolean done) {
+            for (Row r : rows) r.done = done;
+            if (done && cfg.autoRemoveDoneOpRows) {
+                List<Row> gone = new ArrayList<>();
+                for (Row r : rows) if (r.op) gone.add(r);
+                l.rows.removeAll(gone);
+            }
+            dirty = true;
+            changed(l);
+        }
+
+        @Override
+        void notice(String key, String... args) {
+            for (UUID u : l.members.keySet()) tell(u, key, args);
+        }
+    }
+
+    final class PersonalTarget extends Target {
+
+        final UUID p;
+
+        PersonalTarget(UUID p) {
+            this.p = p;
+        }
+
+        @Override
+        String label() {
+            return ServerLang.nested("inventorytodo.op.label.personal", nameOf(p));
+        }
+
+        @Override
+        List<Row> rows() {
+            List<Row> r = personal.get(p);
+            return r == null ? new ArrayList<Row>() : r;
+        }
+
+        @Override
+        boolean done(Row r) {
+            return r.done || r.doneNow;
+        }
+
+        @Override
+        int have(Row r) {
+            return r.have;
+        }
+
+        @Override
+        void add(List<Row> rows) {
+            JsonArray a = new JsonArray();
+            List<Row> mirror = personal.get(p);
+            for (Row r : rows) {
+                r.id = Proto.newId();
+                r.op = true;
+                r.done = false;
+                a.add(r.json());
+                if (mirror != null) mirror.add(r);
+            }
+            // chunks: server-to-client packets are large enough, but keep messages moderate
+            for (JsonArray part : Proto.chunks(a, 24000)) {
+                JsonObject m = Proto.msg("padd");
+                m.add("rows", part);
+                send(p, m);
+            }
+        }
+
+        @Override
+        void remove(Collection<Row> rows) {
+            List<String> ids = new ArrayList<>();
+            for (Row r : rows) ids.add(r.id);
+            List<Row> mirror = personal.get(p);
+            if (mirror != null) mirror.removeAll(rows);
+            JsonObject m = Proto.msg("pdel");
+            m.add("ids", Proto.strings(ids));
+            send(p, m);
+        }
+
+        @Override
+        void setDone(Collection<Row> rows, boolean done) {
+            List<String> ids = new ArrayList<>();
+            for (Row r : rows) {
+                ids.add(r.id);
+                r.done = done;
+            }
+            if (done && cfg.autoRemoveDoneOpRows) {
+                List<Row> mirror = personal.get(p);
+                if (mirror != null) for (Row r : rows) if (r.op) mirror.remove(r);
+            }
+            JsonObject m = Proto.msg("pset");
+            m.add("ids", Proto.strings(ids));
+            m.addProperty("done", done);
+            send(p, m);
+        }
+
+        @Override
+        void notice(String key, String... args) {
+            tell(p, key, args);
+        }
+    }
+
+    /** Target for a player: the list made for them by createfor, else their personal list */
+    Target playerTarget(UUID p) {
+        String name = nameOf(p);
+        if (name == null) throw new OpCommands.Fail("inventorytodo.op.err.offline", String.valueOf(p));
+        if (!modded.containsKey(p)) throw new OpCommands.Fail("inventorytodo.op.err.no_mod", name);
+        for (SList l : lists.values()) if (p.equals(l.forPlayer) && l.members.containsKey(p)) return new ListTarget(l);
+        if (modded.get(p) < FEATURES || !personal.containsKey(p))
+            throw new OpCommands.Fail("inventorytodo.op.err.old_mod", name);
+        return new PersonalTarget(p);
+    }
+
+    Target listTarget(String name) {
+        SList l = byName(name);
+        if (l == null) throw new OpCommands.Fail("inventorytodo.share.cmd.no_list", name);
+        return new ListTarget(l);
+    }
+
+    SList opCreate(String rawName, UUID owner) {
+        String name = Proto.cleanName(rawName);
+        if (name.isEmpty()) throw new OpCommands.Fail("inventorytodo.share.msg.bad_name");
+        if (byName(name) != null) throw new OpCommands.Fail("inventorytodo.share.msg.name_taken", name);
+        SList l = new SList();
+        l.id = newListId();
+        l.name = name;
+        l.owner = owner;
+        if (owner != null) l.members.put(owner, nameOf(owner) == null ? "?" : nameOf(owner));
+        lists.put(l.id, l);
+        dirty = true;
+        changed(l);
+        if (owner != null) tell(owner, "inventorytodo.share.msg.created", l.name);
+        return l;
+    }
+
+    /** Adds a member without asking; server-managed lists switch the player's view (unless silent) */
+    boolean opAddMember(SList l, UUID p, boolean silent) {
+        if (l.members.containsKey(p)) return false;
+        String name = nameOf(p);
+        l.members.put(p, name == null ? "?" : name);
+        dirty = true;
+        changed(l);
+        sendCounts(l);
+        if (!silent) {
+            for (UUID u : l.members.keySet())
+                if (!u.equals(p)) tell(u, "inventorytodo.share.msg.joined_other", name, l.name);
+            tell(p, "inventorytodo.op.notice.added_to_list", l.name);
+            if (l.managed()) {
+                JsonObject s = Proto.msg("switch");
+                s.addProperty("list", l.id);
+                send(p, s);
+            }
+        }
+        return true;
+    }
+
+    void opKick(SList l, UUID p) {
+        String who = l.members.remove(p);
+        removedFor(p, l, "kicked");
+        for (UUID u : l.members.keySet()) tell(u, "inventorytodo.share.msg.kicked_other", who, l.name);
+        if (p.equals(l.forPlayer)) l.forPlayer = null;
+        if (!l.managed()) {
+            if (realMembers(l) == 0) {
+                lists.remove(l.id);
+                dirty = true;
+                return;
+            }
+            if (p.equals(l.owner)) l.owner = nextOwner(l);
+        }
+        dirty = true;
+        changed(l);
+        sendCounts(l);
+    }
+
+    void opOwner(SList l, UUID p) {
+        if (!l.members.containsKey(p)) {
+            l.members.put(p, nameOf(p) == null ? "?" : nameOf(p));
+            sendCounts(l);
+        }
+        l.owner = p;
+        dirty = true;
+        for (UUID u : l.members.keySet()) tell(u, "inventorytodo.share.msg.new_owner", l.members.get(p), l.name);
+        changed(l);
+    }
+
+    void opDisband(SList l) {
+        lists.remove(l.id);
+        dirty = true;
+        for (UUID u : new ArrayList<>(l.members.keySet())) removedFor(u, l, "disbanded");
+    }
+
+    /**
+     * One server-managed list for a player, named prefix + name. Idempotent: reuses the list (also one made for
+     * them under another name) and adds the player again if missing.
+     *
+     * @return the list, and whether something changed in {@code changed[0]}
+     */
+    SList createFor(UUID p, String prefix, boolean silent, boolean[] changedOut) {
+        String pname = nameOf(p);
+        SList l = null;
+        for (SList x : lists.values()) if (p.equals(x.forPlayer)) l = x;
+        String name = Proto.cleanName(prefix + pname);
+        if (l == null) l = byName(name);
+        if (l != null && !l.managed()) throw new OpCommands.Fail("inventorytodo.share.msg.name_taken", name);
+        boolean ch = false;
+        if (l == null) {
+            l = opCreate(name, null);
+            ch = true;
+        }
+        if (!p.equals(l.forPlayer)) {
+            l.forPlayer = p;
+            dirty = true;
+            ch = true;
+        }
+        if (opAddMember(l, p, silent)) ch = true;
+        changedOut[0] = ch;
+        return l;
+    }
+
+    /** Shared lists in creation order (opshare list) */
+    List<SList> allLists() {
+        return new ArrayList<>(lists.values());
+    }
+
     // ------------------------------------------------------------------ outgoing state
 
     private void changed(SList l) {
@@ -794,7 +1456,8 @@ public final class ShareServer {
         JsonObject o = new JsonObject();
         o.addProperty("id", l.id);
         o.addProperty("name", l.name);
-        o.addProperty("owner", l.members.get(l.owner));
+        o.addProperty("owner", l.owner == null ? "" : l.members.get(l.owner));
+        if (l.managed()) o.addProperty("managed", true);
         JsonArray mem = new JsonArray();
         for (Map.Entry<UUID, String> e : l.members.entrySet()) {
             JsonObject mo = new JsonObject();
@@ -805,7 +1468,7 @@ public final class ShareServer {
                 "owner",
                 e.getKey()
                     .equals(l.owner));
-            mo.addProperty("mod", modded.contains(e.getKey()) || fakeOnline.containsKey(e.getKey()));
+            mo.addProperty("mod", modded.containsKey(e.getKey()) || fakeOnline.containsKey(e.getKey()));
             mem.add(mo);
         }
         o.add("members", mem);
@@ -827,7 +1490,7 @@ public final class ShareServer {
         for (Row r : l.rows) {
             JsonObject per = new JsonObject();
             for (UUID u : l.members.keySet()) {
-                if (!online(u) || (!modded.contains(u) && !fakeOnline.containsKey(u))) continue;
+                if (!online(u) || (!modded.containsKey(u) && !fakeOnline.containsKey(u))) continue;
                 Map<String, Integer> c = counts.get(u);
                 Integer n = c == null ? null : c.get(r.id);
                 if (n != null && n > 0) per.add(nameOf(u), new JsonPrimitive(n));
@@ -847,14 +1510,21 @@ public final class ShareServer {
 
     private void sendPlayers() {
         List<String> names = new ArrayList<>();
-        for (UUID u : modded) {
+        for (UUID u : modded.keySet()) {
             String n = host.name(u);
             if (n != null) names.add(n);
         }
         Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
         JsonObject m = Proto.msg("players");
         m.add("names", Proto.strings(names));
-        for (UUID u : modded) send(u, m);
+        for (UUID u : modded.keySet()) send(u, m);
+    }
+
+    /** Opens the settings page on an OP's client */
+    void openSettings(UUID p) {
+        JsonObject m = Proto.msg("opencfg");
+        m.add("cfg", cfgJson(p));
+        send(p, m);
     }
 
     // ------------------------------------------------------------------ queries / development
@@ -885,6 +1555,21 @@ public final class ShareServer {
     public synchronized String idByName(String name) {
         SList l = byName(name);
         return l == null ? null : l.id;
+    }
+
+    /** Names of every shared list (completion) */
+    public synchronized List<String> listNames() {
+        List<String> out = new ArrayList<>();
+        for (SList l : lists.values()) out.add(l.name);
+        return out;
+    }
+
+    /** Development: the server's copy of a player's personal list (tests) */
+    public synchronized JsonArray personalState(UUID p) {
+        JsonArray a = new JsonArray();
+        List<Row> rows = personal.get(p);
+        if (rows != null) for (Row r : rows) a.add(r.json());
+        return a;
     }
 
     /** Development: adds a fake member that counts as online, with counts per row id */

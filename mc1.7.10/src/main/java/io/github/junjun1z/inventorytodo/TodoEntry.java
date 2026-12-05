@@ -18,6 +18,8 @@ public class TodoEntry {
     public String missingItemData;
     /** Checked by hand */
     public boolean manualDone;
+    /** Added by an OP command (the server settings may protect it) */
+    public boolean op;
 
     /** Current amount (recounted regularly, not saved). On a shared list: all online members together. */
     public transient int have;
@@ -34,6 +36,16 @@ public class TodoEntry {
         TodoEntry e = new TodoEntry();
         e.text = text == null ? "" : text;
         return e;
+    }
+
+    /** Same as {@link #text} (the modern name, used by the shared code) */
+    public static TodoEntry note(String text) {
+        return text(text);
+    }
+
+    /** Item row from a stack passed as Object (the shared code) */
+    public static TodoEntry item(Object stack, int target) {
+        return item((ItemStack) stack, target);
     }
 
     public static TodoEntry item(ItemStack stack, int target) {
