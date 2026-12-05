@@ -57,7 +57,7 @@ public final class ForgeShare {
             .consumer(ForgeShare::handleAsync)
             .add();
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener((FMLServerStartedEvent e) -> ShareServer.INSTANCE = ShareServer.start(host(e.getServer())));
+        bus.addListener((FMLServerStartedEvent e) -> ShareServer.INSTANCE = ShareServer.start(host(e.getServer()), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(e.getServer())));
         bus.addListener((FMLServerStoppingEvent e) -> {
             ShareServer s = ShareServer.INSTANCE;
             ShareServer.INSTANCE = null;

@@ -15,6 +15,8 @@ public final class TodoEntry {
     /** Goal amount; 0 = only show how many you have */
     public int target;
     public boolean manualDone;
+    /** Added by an OP command (the server settings may protect it) */
+    public boolean op;
 
     /** Current amount (recounted regularly, not saved). On a shared list: all online members together. */
     public transient int have;

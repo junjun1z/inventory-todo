@@ -56,7 +56,7 @@ public final class ForgeShare {
             .consumerMainThread(ForgeShare::handle)
             .add();
         ServerStartedEvent.BUS.addListener(e -> {
-            ShareServer.INSTANCE = ShareServer.start(host(e.getServer()));
+            ShareServer.INSTANCE = ShareServer.start(host(e.getServer()), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(e.getServer()));
         });
         ServerStoppingEvent.BUS.addListener(e -> {
             ShareServer s = ShareServer.INSTANCE;

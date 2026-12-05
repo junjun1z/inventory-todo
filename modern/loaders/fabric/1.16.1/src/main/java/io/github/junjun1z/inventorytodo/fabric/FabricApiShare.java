@@ -47,7 +47,7 @@ final class FabricApiShare {
                 if (json != null && s != null) s.onMessage(id, json);
             });
         });
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> ShareServer.INSTANCE = ShareServer.start(host(server)));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> ShareServer.INSTANCE = ShareServer.start(host(server), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(server)));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ShareServer s = ShareServer.INSTANCE;
             ShareServer.INSTANCE = null;

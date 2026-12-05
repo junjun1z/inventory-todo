@@ -51,6 +51,7 @@ public final class ShareLogicTest {
             t.proto();
             t.chat();
             t.server();
+            t.ops();
             if (withClient) t.client();
         } catch (Throwable e) {
             t.check("exception " + e, false, null);
@@ -66,7 +67,19 @@ public final class ShareLogicTest {
         proto();
         chat();
         server();
+        ops();
         client();
+    }
+
+    private void ops() throws Exception {
+        int from = log.size();
+        OpLogicTest o = new OpLogicTest(log);
+        try {
+            o.run();
+        } finally {
+            if (verbose) for (int i = from; i < log.size(); i++) System.out.println(log.get(i));
+        }
+        fails += o.fails();
     }
 
     private static String rep(String s, int n) {
@@ -495,7 +508,7 @@ public final class ShareLogicTest {
         check("follow-up chunks address the list by name", rowIds(s.state(s.idByName("L2"))).size() == 3, null);
         s.onMessage(a, m("disband", "list", l1));
         check("disband deletes", s.idByName("L1") == null, null);
-        cfg.enabled = false;
+        cfg.sharedLists = false;
         s.onMessage(a, m("create", "name", "Off"));
         check("feature off: nothing happens", s.idByName("Off") == null, null);
     }

@@ -131,6 +131,7 @@ public final class Proto {
         if (item != null && item.length() <= MAX_ITEM) r.addProperty("item", item);
         String iid = str(o, "iid", null);
         if (iid != null && iid.length() <= 200) r.addProperty("iid", iid);
+        if (bool(o, "op", false)) r.addProperty("op", true);
         return r;
     }
 
@@ -161,6 +162,25 @@ public final class Proto {
             .replaceAll("\\s+", " ");
         return r.length() > MAX_NAME ? r.substring(0, MAX_NAME)
             .trim() : r;
+    }
+
+    /** Splits rows into chunks of at most about this JSON size (packet limits) */
+    public static java.util.List<JsonArray> chunks(JsonArray rows, int maxChars) {
+        java.util.List<JsonArray> out = new java.util.ArrayList<>();
+        JsonArray cur = new JsonArray();
+        int size = 0;
+        for (JsonElement el : rows) {
+            int s = json(el).length() + 1;
+            if (cur.size() > 0 && size + s > maxChars) {
+                out.add(cur);
+                cur = new JsonArray();
+                size = 0;
+            }
+            cur.add(el);
+            size += s;
+        }
+        out.add(cur);
+        return out;
     }
 
     // ------------------------------------------------------------------ ids

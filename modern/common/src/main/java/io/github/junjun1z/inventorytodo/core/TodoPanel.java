@@ -9,8 +9,11 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import io.github.junjun1z.inventorytodo.share.ChatShare;
+import io.github.junjun1z.inventorytodo.share.ContainerMemory;
 import io.github.junjun1z.inventorytodo.share.Proto;
+import io.github.junjun1z.inventorytodo.share.Rules;
 import io.github.junjun1z.inventorytodo.share.ShareClient;
+import io.github.junjun1z.inventorytodo.share.ShareServer;
 
 /**
  * The to-do panel drawn next to container screens. Version- and loader-independent: the loader glue code feeds
@@ -81,6 +84,8 @@ public final class TodoPanel {
 
     // ---- settings page / context menu ----
     private boolean settingsOpen;
+    /** The settings page shows the server settings (OPs) */
+    private boolean serverPage, openServerPage;
     private Menu menu;
 
     // ---- sharing: selection mode and prompts ----
@@ -165,6 +170,12 @@ public final class TodoPanel {
         if ("SHIFT".equals(m)) return "Shift";
         if ("CTRL".equals(m)) return "Ctrl";
         return "Alt";
+    }
+
+    /** Shows "locked" and returns false when the server settings do not allow a change */
+    private boolean allowed(boolean ok) {
+        if (!ok) showMessage(tr("inventorytodo.op.msg.locked"));
+        return ok;
     }
 
     private void showMessage(String s) {
@@ -498,6 +509,7 @@ public final class TodoPanel {
     public void addItem(Object stack, int target) {
         if (stack == null || mc().isEmpty(stack)) return;
         store.ensureLoaded();
+        if (!allowed(Rules.canAdd())) return;
         for (int i = 0; i < store.entries.size(); i++) {
             Object it = store.entries.get(i).item;
             if (it != null && mc().sameItem(it, stack)) {
@@ -526,6 +538,7 @@ public final class TodoPanel {
 
     private void removeEntry(int idx) {
         if (idx < 0 || idx >= store.entries.size()) return;
+        if (!allowed(Rules.canDelete(store.entries.get(idx)))) return;
         cancelEdit();
         store.entries.remove(idx);
         store.save();
@@ -534,6 +547,7 @@ public final class TodoPanel {
     private void moveEntry(int idx, int dir) {
         int j = idx + dir;
         if (idx < 0 || j < 0 || idx >= store.entries.size() || j >= store.entries.size()) return;
+        if (!allowed(Rules.canReorder())) return;
         cancelEdit();
         Collections.swap(store.entries, idx, j);
         store.save();
@@ -544,6 +558,7 @@ public final class TodoPanel {
     private void addIngredients(int idx) {
         TodoEntry e = store.entries.get(idx);
         if (e.item == null) return;
+        if (!allowed(Rules.canAdd())) return;
         Mc.Recipe recipe;
         try {
             recipe = mc().recipeFor(e.item);
@@ -571,7 +586,7 @@ public final class TodoPanel {
             int found = -1;
             for (int i = 0; i < store.entries.size(); i++) {
                 Object it = store.entries.get(i).item;
-                if (it != null && mc().sameItem(it, ing)) found = i;
+                if (it != null && mc().sameItem(it, ing) && Rules.canEdit(store.entries.get(i))) found = i;
             }
             if (found >= 0) {
                 TodoEntry ex = store.entries.get(found);
@@ -598,6 +613,7 @@ public final class TodoPanel {
         commitEdit();
         if (idx < 0 || idx >= store.entries.size()) return;
         TodoEntry e = store.entries.get(idx);
+        if (!allowed(Rules.canEdit(e))) return;
         editIndex = idx;
         editEntry = e;
         editTarget = target;
@@ -729,6 +745,7 @@ public final class TodoPanel {
 
     /** Settings rows as {label, value} */
     private List<String[]> settingsRows() {
+        if (serverPage) return serverRows();
         Settings s = cfg();
         List<String[]> rows = new ArrayList<>();
         rows.add(row("inventorytodo.config.hud", onOff(s.hudEnabled)));
@@ -745,7 +762,59 @@ public final class TodoPanel {
         rows.add(row("inventorytodo.config.ignoreNbt", onOff(s.ignoreDataWhenTargetHasNone)));
         rows.add(row("inventorytodo.share.config.doneChat", onOff(s.chatOnSharedDone)));
         rows.add(row("inventorytodo.share.config.blocked", String.valueOf(s.blocked.size())));
+        if (share().hasServerMod() && share().isOp()) rows.add(new String[] { tr("inventorytodo.op.settings.open"), ">" });
         return rows;
+    }
+
+    /** Server settings page (OPs): every change is sent as an opconfig command */
+    private List<String[]> serverRows() {
+        ShareServer.Config c = share().serverConfig();
+        List<String[]> rows = new ArrayList<>();
+        for (String k : ShareServer.Config.KEYS) {
+            String v = c.get(k);
+            rows.add(new String[] { tr("inventorytodo.op.setting." + k),
+                ShareServer.Config.isBool(k) ? onOff(Boolean.parseBoolean(v)) : v });
+        }
+        return rows;
+    }
+
+    private static final int[] MAX_LISTS = { 1, 2, 3, 5, 10, 20, 50, 100, 1000 };
+    private static final int[] MAX_ROWS = { 20, 50, 100, 200, 500, 1000, 10000 };
+    private static final int[] MAX_CHEST = { 9, 18, 27, 30, 54, 100, 1000 };
+
+    private void clickServerSetting(int row, int button) {
+        if (row < 0 || row >= ShareServer.Config.KEYS.length) return;
+        String k = ShareServer.Config.KEYS[row];
+        String v = share().serverConfig()
+            .get(k);
+        String next;
+        if (ShareServer.Config.isBool(k)) next = String.valueOf(!Boolean.parseBoolean(v));
+        else {
+            int[] choices = k.equals("maxListsPerPlayer") ? MAX_LISTS : k.equals("maxChestRows") ? MAX_CHEST : MAX_ROWS;
+            next = String.valueOf(next(choices, Integer.parseInt(v), button == 1 ? -1 : 1));
+        }
+        share().sendCommand("opconfig " + k + " " + next);
+    }
+
+    /** opconfig from chat: shows the server settings the next time (now) an inventory opens */
+    public void openServerSettings() {
+        openServerPage = true;
+        Object screen = mc().openScreen();
+        if (screen != null && active(screen)) applyServerPage();
+        else if (!mc().openInventory()) share().devChat.add("open inventory failed");
+    }
+
+    private void applyServerPage() {
+        if (!openServerPage) return;
+        openServerPage = false;
+        closeViews();
+        stopSelecting();
+        settingsOpen = true;
+        serverPage = true;
+        if (cfg().minimized) {
+            cfg().minimized = false;
+            cfg().save();
+        }
     }
 
     /** Label without a trailing "%s" placeholder / colon, plus the value */
@@ -772,6 +841,10 @@ public final class TodoPanel {
     }
 
     private void clickSetting(int row, int button, int mx, int my) {
+        if (serverPage) {
+            clickServerSetting(row, button);
+            return;
+        }
         Settings s = cfg();
         int dir = button == 1 ? -1 : 1;
         switch (row) {
@@ -817,6 +890,9 @@ public final class TodoPanel {
                 break;
             case 11:
                 blockedMenu(mx, my);
+                return;
+            case 12:
+                serverPage = true;
                 return;
             default:
                 return;
@@ -956,10 +1032,12 @@ public final class TodoPanel {
                 if (e.item != null) RecipeViewer.showRecipes(mc().copyOne(e.item), a == Action.USAGES);
                 break;
             case SET_CURRENT:
+                if (!allowed(Rules.canEdit(e))) break;
                 e.target = Math.max(1, e.have);
                 store.save();
                 break;
             case TOGGLE_DONE:
+                if (!allowed(Rules.canTick(e))) break;
                 e.manualDone = !e.manualDone;
                 store.save();
                 break;
@@ -1186,6 +1264,7 @@ public final class TodoPanel {
     }
 
     private void importClipboard() {
+        if (!allowed(Rules.canAddPersonal())) return;
         String[] err = new String[1];
         com.google.gson.JsonArray rows = share().readClipboard(err);
         if (rows == null) {
@@ -1513,6 +1592,7 @@ public final class TodoPanel {
                 closeSearch();
                 stopSelecting();
                 settingsOpen = !settingsOpen;
+                serverPage = false;
                 break;
             case BTN_HUD:
                 Hud.toggle();
@@ -1521,6 +1601,7 @@ public final class TodoPanel {
                 break;
             case ROW_CHECK: {
                 TodoEntry e = store.entries.get(h.index);
+                if (!allowed(Rules.canTick(e))) break;
                 e.manualDone = !e.manualDone;
                 store.save();
                 break;
@@ -1543,6 +1624,7 @@ public final class TodoPanel {
                 if (button == 0) startEdit(h.index, true);
                 else if (button == 1) {
                     TodoEntry e = store.entries.get(h.index);
+                    if (!allowed(Rules.canEdit(e))) break;
                     e.target = Math.max(1, e.have);
                     store.save();
                 }
@@ -1551,6 +1633,7 @@ public final class TodoPanel {
                 removeEntry(h.index);
                 break;
             case BTN_ADD_TEXT:
+                if (!allowed(Rules.canAdd())) break;
                 store.entries.add(TodoEntry.note(""));
                 layout(screen);
                 startEdit(store.entries.size() - 1, false);
@@ -1703,6 +1786,7 @@ public final class TodoPanel {
         Hit h = hitTest(mx, my);
         if (h.type == HitType.ROW_COUNT) {
             TodoEntry e = store.entries.get(h.index);
+            if (!allowed(Rules.canEdit(e))) return true;
             int mult = mc().isCtrlDown() ? 64 : (mc().isShiftDown() ? 16 : 1);
             e.target = clamp(e.target + dir * mult, 0, 999_999_999);
             store.save();
@@ -1743,6 +1827,7 @@ public final class TodoPanel {
     // =====================================================================
 
     public void tick(Object screen) {
+        ContainerMemory.tick(screen);
         if (!active(screen)) return;
         store.ensureLoaded();
         if (++tickCounter % 5 == 0) Core.recount(screen);
@@ -1751,14 +1836,17 @@ public final class TodoPanel {
     /** A container screen was opened or resized */
     public void onScreenOpened(Object screen) {
         onScreenClosed();
+        ContainerMemory.opened(screen);
         if (active(screen)) {
             store.ensureLoaded();
             Core.recount(screen);
+            applyServerPage();
         }
     }
 
     /** Leaving the screen: keep what was typed */
     public void onScreenClosed() {
+        ContainerMemory.closed();
         commitEdit();
         closeSearch();
         menu = null;
@@ -1869,7 +1957,12 @@ public final class TodoPanel {
                 tip.add(tr("inventorytodo.tip.check"));
                 break;
             case ROW_DEL:
-                tip.add(tr("inventorytodo.tip.delete"));
+                if (h.index >= 0 && h.index < store.entries.size() && Rules.locked(store.entries.get(h.index))) {
+                    TodoEntry le = store.entries.get(h.index);
+                    tip.add(tr("inventorytodo.op.tip.locked"));
+                    if (!Rules.canDelete(le)) tip.add("§7" + tr("inventorytodo.op.tip.no_delete"));
+                    if (!Rules.canEdit(le)) tip.add("§7" + tr("inventorytodo.op.tip.no_edit"));
+                } else tip.add(tr("inventorytodo.tip.delete"));
                 break;
             case BTN_ADD_TEXT:
                 tip.add(tr("inventorytodo.tip.addtext"));
@@ -1884,7 +1977,10 @@ public final class TodoPanel {
             case SETTING: {
                 List<String[]> rows = settingsRows();
                 if (h.index >= 0 && h.index < rows.size()) tip.add(rows.get(h.index)[0] + ": §e" + rows.get(h.index)[1]);
-                tip.add("§7" + tr("inventorytodo.tip.setting"));
+                if (serverPage && h.index >= 0 && h.index < ShareServer.Config.KEYS.length) {
+                    for (String l : wrap(tr("inventorytodo.op.setting." + ShareServer.Config.KEYS[h.index] + ".desc"), 200)) tip.add("§7" + l);
+                    tip.add("§8" + tr("inventorytodo.op.settings.hint"));
+                } else tip.add("§7" + tr("inventorytodo.tip.setting"));
                 break;
             }
             case ROW_TEXT:
@@ -2035,7 +2131,7 @@ public final class TodoPanel {
         g.fill(px, py, px + pw, py + ph, C_BG);
         g.fill(px, py, px + pw, py + HEADER_H, C_HEADER);
 
-        String title = settingsOpen ? tr("inventorytodo.tip.settings") : titleFit(pw - 64);
+        String title = settingsOpen ? tr(serverPage ? "inventorytodo.op.settings.title" : "inventorytodo.tip.settings") : titleFit(pw - 64);
         g.text(g.trim(title, pw - 64), px + 3, py + 2, C_TEXT, true);
         drawButton(g, btnHelpX(), py + 1, 10, 10, "?", mx, my);
         drawButton(g, btnHudX(), py + 1, 10, 10, tr("inventorytodo.btn.hud.short"), mx, my);
@@ -2164,6 +2260,11 @@ public final class TodoPanel {
             int ry = listTop + r * ROW_H;
             int tx = px + (e.item != null ? 34 : 15);
             int right = px + pw - 12;
+            if (!selecting && Rules.locked(e) && Rules.canDelete(e)) {
+                // editing is locked, deleting is not: lock left of the "x"
+                drawLock(g, px + pw - 20, ry + 5);
+                right -= 9;
+            }
             if (e.item != null) {
                 String ct = counterText(e);
                 int cw = g.textWidth(ct);
@@ -2183,9 +2284,20 @@ public final class TodoPanel {
             else g.text(shown, tx, ry + 5, C_TEXT, true);
             if (selecting) continue;
             boolean delHover = inside(mx, my, px + pw - 11, ry, 10, ROW_H) && menu == null;
-            g.text("x", px + pw - 8, ry + 5, delHover ? 0xFFFF5555 : 0xFF707080, false);
+            if (Rules.locked(e) && !Rules.canDelete(e)) drawLock(g, px + pw - 9, ry + 5);
+            else g.text("x", px + pw - 8, ry + 5, delHover ? 0xFFFF5555 : 0xFF707080, false);
         }
         if (field != null && editIndex >= scroll && editIndex < scroll + rowsVisible) field.draw(g, null);
+    }
+
+    /** Small padlock (7 x 8) for OP rows the server settings protect */
+    private static void drawLock(Gfx g, int x, int y) {
+        int c = 0xFFC8A040;
+        g.fill(x + 1, y, x + 6, y + 1, c);
+        g.fill(x + 1, y, x + 2, y + 4, c);
+        g.fill(x + 5, y, x + 6, y + 4, c);
+        g.fill(x, y + 3, x + 7, y + 8, c);
+        g.fill(x + 3, y + 5, x + 4, y + 7, 0xFF303030);
     }
 
     private void drawSearch(Gfx g, int mx, int my) {

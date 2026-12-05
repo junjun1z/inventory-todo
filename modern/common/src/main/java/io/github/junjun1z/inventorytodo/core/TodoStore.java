@@ -104,6 +104,8 @@ public final class TodoStore {
                     .getAsInt() : 0;
                 e.manualDone = o.has("done") && o.get("done")
                     .getAsBoolean();
+                e.op = o.has("op") && o.get("op")
+                    .getAsBoolean();
                 if (o.has("item")) {
                     String data = o.get("item")
                         .getAsString();
@@ -140,6 +142,7 @@ public final class TodoStore {
             o.addProperty("text", e.text == null ? "" : e.text);
             o.addProperty("target", e.target);
             o.addProperty("done", e.manualDone);
+            if (e.op) o.addProperty("op", true);
             String data = e.item != null ? Core.mc()
                 .serialize(e.item) : e.missingItemData;
             if (data != null) o.addProperty("item", data);

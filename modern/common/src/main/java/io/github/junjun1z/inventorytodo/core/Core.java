@@ -82,8 +82,9 @@ public final class Core {
             stacks.addAll(mc.containerStacks(screen));
         }
         boolean ignore = settings().ignoreDataWhenTargetHasNone;
-        if (STORE.sharedId() == null) {
-            for (TodoEntry e : STORE.entries) {
+        {
+            // the personal list also while a shared list is shown (the server's copy needs its done state)
+            for (TodoEntry e : STORE.personal) {
                 if (e.item == null) continue;
                 int n = 0;
                 for (Object s : stacks) {

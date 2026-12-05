@@ -50,6 +50,8 @@ public final class ShareClient {
 
         public final String id;
         public String name = "", owner = "";
+        /** Made by an OP: no owner, members cannot leave or invite */
+        public boolean managed;
         public final List<Member> members = new ArrayList<>();
         /** Rows shown by the panel (updated in place) */
         public final List<TodoEntry> rows = new ArrayList<>();
@@ -108,13 +110,21 @@ public final class ShareClient {
     private int serverProto;
     private boolean enabled = true;
     private int maxLists = 10, maxRows = 200;
+    /** Server settings (defaults until the server mod sends them) */
+    private ShareServer.Config serverCfg = new ShareServer.Config();
+    /** The server says I am an OP */
+    private boolean op;
+    /** Last personal list sent to the server (to send it again only when it changed) */
+    private String personalSent;
+    /** Mode and list of a pending "add chest" / "remove chest" (the server reads the container) */
+    private String chestMode, chestList;
     private final List<String> modded = new ArrayList<>();
 
     // ---- lists ----
     private final LinkedHashMap<String, SharedList> lists = new LinkedHashMap<>();
     private final List<Invite> invites = new ArrayList<>();
     private final Map<String, Received> received = new LinkedHashMap<>();
-    private String switchToName;
+    private String switchToName, switchToId;
     private final Map<String, Integer> sentCounts = new HashMap<>();
     private long lastCountsSent;
     private final Map<String, Boolean> doneState = new HashMap<>();
@@ -187,12 +197,17 @@ public final class ShareClient {
         serverHasMod = false;
         serverProto = 0;
         enabled = true;
+        serverCfg = new ShareServer.Config();
+        op = false;
+        personalSent = null;
+        chestMode = null;
         modded.clear();
         lists.clear();
         invites.clear();
         sentCounts.clear();
         doneState.clear();
         switchToName = null;
+        switchToId = null;
         chat.clear();
         Core.store()
             .showPersonal();
@@ -201,6 +216,7 @@ public final class ShareClient {
     private void sendHello() {
         JsonObject h = Proto.msg("hello");
         h.addProperty("p", Proto.PROTO);
+        h.addProperty("f", ShareServer.FEATURES);
         send(h);
     }
 
@@ -230,8 +246,14 @@ public final class ShareClient {
             nextHello = now + 3000L * helloTries;
             sendHello();
         }
+        ++ticks;
+        if (serverHasMod && ticks % 20 == 0) {
+            Core.recount(mc.openScreen());
+            removeDoneOpRows();
+            syncPersonal();
+        }
         if (lists.isEmpty()) return;
-        if (++ticks % 20 == 0) Core.recount(mc.openScreen());
+        if (ticks % 20 == 0 && !serverHasMod) Core.recount(mc.openScreen());
         if (ticks % 5 == 0) flushCounts(now);
         Iterator<Invite> it = invites.iterator();
         while (it.hasNext()) if (it.next().expires < now) it.remove();
@@ -254,6 +276,20 @@ public final class ShareClient {
         if (!serverHasMod) return tr("inventorytodo.share.need_server_mod");
         if (!enabled) return tr("inventorytodo.share.disabled");
         return null;
+    }
+
+    /** The server has Inventory ToDo (OP commands, settings) */
+    public boolean hasServerMod() {
+        return serverHasMod;
+    }
+
+    public ShareServer.Config serverConfig() {
+        return serverCfg;
+    }
+
+    /** The server says I am an OP */
+    public boolean isOp() {
+        return op;
     }
 
     public int maxRows() {
@@ -346,14 +382,34 @@ public final class ShareClient {
                 case "invite":
                     invite(m);
                     break;
-                case "msg": {
-                    JsonArray a = Proto.arr(m, "args");
-                    Object[] args = new Object[a.size()];
-                    for (int i = 0; i < a.size(); i++) args[i] = a.get(i)
-                        .getAsString();
-                    say("§e" + tr(Proto.str(m, "key", ""), args));
+                case "msg":
+                    say("§" + Proto.str(m, "c", "e") + trMsg(Proto.str(m, "key", ""), Proto.arr(m, "args")));
+                    break;
+                case "cfg":
+                    config(Proto.obj(m, "cfg"));
+                    break;
+                case "opencfg":
+                    config(Proto.obj(m, "cfg"));
+                    io.github.junjun1z.inventorytodo.core.TodoPanel.INSTANCE.openServerSettings();
+                    break;
+                case "padd":
+                    personalAdd(Proto.arr(m, "rows"));
+                    break;
+                case "pdel":
+                    personalDel(Proto.arr(m, "ids"));
+                    break;
+                case "pset":
+                    personalSet(Proto.arr(m, "ids"), Proto.bool(m, "done", false));
+                    break;
+                case "switch": {
+                    String id = Proto.str(m, "list", "");
+                    if (lists.containsKey(id)) switchTo(id);
+                    else switchToId = id;
                     break;
                 }
+                case "chest":
+                    chestReply(m);
+                    break;
                 default:
                     break;
             }
@@ -370,11 +426,27 @@ public final class ShareClient {
             return;
         }
         serverHasMod = true;
-        JsonObject c = Proto.obj(m, "cfg");
+        config(Proto.obj(m, "cfg"));
+        sentCounts.clear();
+        personalSent = null;
+    }
+
+    private void config(JsonObject c) {
         enabled = Proto.bool(c, "enabled", true);
         maxLists = Proto.num(c, "maxLists", 10);
         maxRows = Proto.num(c, "maxRows", 200);
-        sentCounts.clear();
+        ShareServer.Config n = new ShareServer.Config();
+        n.apply(c);
+        serverCfg = n;
+        op = Proto.bool(c, "op", false);
+    }
+
+    /** Translates a server message; arguments like "@@key|a|b" are translated too */
+    private static String trMsg(String key, JsonArray a) {
+        Object[] args = new Object[a.size()];
+        for (int i = 0; i < a.size(); i++) args[i] = ServerLang.resolve(a.get(i)
+            .getAsString(), ShareClient::tr);
+        return tr(key, args);
     }
 
     private void list(JsonObject o) {
@@ -385,6 +457,7 @@ public final class ShareClient {
         if (fresh) lists.put(id, l = new SharedList(id));
         l.name = Proto.str(o, "name", "?");
         l.owner = Proto.str(o, "owner", "");
+        l.managed = Proto.bool(o, "managed", false);
         l.members.clear();
         for (JsonElement el : Proto.arr(o, "members")) {
             JsonObject mo = el.getAsJsonObject();
@@ -393,6 +466,10 @@ public final class ShareClient {
         applyRows(l, Proto.arr(o, "rows"));
         if (switchToName != null && switchToName.equalsIgnoreCase(l.name)) {
             switchToName = null;
+            switchTo(l.id);
+        }
+        if (l.id.equals(switchToId)) {
+            switchToId = null;
             switchTo(l.id);
         }
         updateHave(l, !fresh);
@@ -426,6 +503,7 @@ public final class ShareClient {
             e.text = Proto.str(r, "text", "");
             e.target = Proto.num(r, "target", 0);
             e.manualDone = Proto.bool(r, "done", false);
+            e.op = Proto.bool(r, "op", false);
             String item = Proto.str(r, "item", null), iid = Proto.str(r, "iid", null);
             JsonObject before = old.get(id);
             boolean sameItem = before != null && e.item != null && eq(item, Proto.str(before, "item", null));
@@ -664,22 +742,7 @@ public final class ShareClient {
 
     /** Splits rows into chunks that fit into one client-to-server packet */
     static List<JsonArray> chunks(JsonArray rows) {
-        List<JsonArray> out = new ArrayList<>();
-        JsonArray cur = new JsonArray();
-        int size = 0;
-        for (JsonElement el : rows) {
-            int s = Proto.json(el)
-                .length() + 1;
-            if (cur.size() > 0 && size + s > CHUNK_CHARS) {
-                out.add(cur);
-                cur = new JsonArray();
-                size = 0;
-            }
-            cur.add(el);
-            size += s;
-        }
-        out.add(cur);
-        return out;
+        return Proto.chunks(rows, CHUNK_CHARS);
     }
 
     /** Creates a shared list from copies of these rows (may be empty); switches to it when it arrives */
@@ -774,6 +837,7 @@ public final class ShareClient {
      */
     public String sendTo(String player, List<TodoEntry> rows) {
         if (rows.isEmpty()) return tr("inventorytodo.share.send.none");
+        if (!Rules.canSend()) return tr("inventorytodo.op.msg.send_off");
         if (rows.size() > ChatShare.MAX_ROWS) return tr("inventorytodo.share.send.max", ChatShare.MAX_ROWS);
         if (chat.pending() > 0) return tr("inventorytodo.share.send.busy");
         int n = chat.send(player, Rows.toJson(rows, false));
@@ -824,6 +888,7 @@ public final class ShareClient {
 
     /** Appends rows to the personal list (whatever list is shown) */
     public int importRows(JsonArray rows) {
+        if (!Rules.canAddPersonal()) return 0;
         List<TodoEntry> list = Rows.fromJson(rows);
         Core.store()
             .appendPersonal(list);
@@ -861,6 +926,10 @@ public final class ShareClient {
 
     /** [Import] button of a received list */
     public void importReceived(String msgId) {
+        if (!Rules.canAddPersonal()) {
+            say("§c" + tr("inventorytodo.op.msg.locked"));
+            return;
+        }
         Received r = received.remove(msgId);
         if (r == null) {
             say("§7" + tr("inventorytodo.share.import.gone"));
@@ -868,6 +937,136 @@ public final class ShareClient {
         }
         int n = importRows(r.rows);
         say("§a" + tr("inventorytodo.share.import.done", n));
+    }
+
+    // =====================================================================
+    // OP commands, server settings, personal list on the server
+    // =====================================================================
+
+    /** Sends an OP command line to the server (it checks the permission) */
+    public void sendCommand(String line) {
+        JsonObject m = Proto.msg("cmd");
+        m.addProperty("line", line);
+        send(m);
+    }
+
+    /** Asks the server to read the container at a position ("add" / "remove" for the list shown) */
+    public void requestChest(int[] pos, String mode) {
+        chestMode = mode;
+        chestList = Core.store()
+            .sharedId();
+        JsonObject m = Proto.msg("chest");
+        m.addProperty("x", pos[0]);
+        m.addProperty("y", pos[1]);
+        m.addProperty("z", pos[2]);
+        m.addProperty("mode", mode);
+        send(m);
+    }
+
+    private void chestReply(JsonObject m) {
+        String mode = chestMode;
+        chestMode = null;
+        if (mode == null || !eq(chestList, Core.store()
+            .sharedId())) return; // another list is shown now
+        if (m.has("err")) {
+            JsonArray a = Proto.arr(m, "args");
+            say("§c" + trMsg(Proto.str(m, "err", ""), a));
+            return;
+        }
+        Commands.chestRows(Rows.fromJson(Proto.arr(m, "rows")), "remove".equals(mode));
+    }
+
+    /** Rows an OP command added to my personal list (they keep the server's ids) */
+    private void personalAdd(JsonArray rows) {
+        TodoStore store = Core.store();
+        store.ensureLoaded();
+        for (JsonElement el : rows) {
+            if (!el.isJsonObject()) continue;
+            JsonObject o = el.getAsJsonObject();
+            TodoEntry e = Rows.fromJson(o);
+            e.id = Proto.str(o, "id", null);
+            e.op = true;
+            store.personal.add(e);
+        }
+        store.savePersonal();
+        Core.recount(mc().openScreen());
+    }
+
+    private static Set<String> idSet(JsonArray ids) {
+        Set<String> out = new HashSet<>();
+        for (JsonElement el : ids) if (el.isJsonPrimitive()) out.add(el.getAsString());
+        return out;
+    }
+
+    private void personalDel(JsonArray ids) {
+        TodoStore store = Core.store();
+        store.ensureLoaded();
+        Set<String> gone = idSet(ids);
+        Iterator<TodoEntry> it = store.personal.iterator();
+        while (it.hasNext()) if (gone.contains(it.next().id)) it.remove();
+        store.savePersonal();
+    }
+
+    private void personalSet(JsonArray ids, boolean done) {
+        TodoStore store = Core.store();
+        store.ensureLoaded();
+        Set<String> hit = idSet(ids);
+        for (TodoEntry e : store.personal) if (hit.contains(e.id)) e.manualDone = done;
+        store.savePersonal();
+        removeDoneOpRows();
+    }
+
+    /** autoRemoveDoneOpRows: done OP rows disappear (personal list, and the shared lists through their edits) */
+    private void removeDoneOpRows() {
+        if (!Rules.autoRemoveDone()) return;
+        TodoStore store = Core.store();
+        boolean any = false;
+        Iterator<TodoEntry> it = store.personal.iterator();
+        while (it.hasNext()) {
+            TodoEntry e = it.next();
+            if (e.op && e.isDone()) {
+                it.remove();
+                any = true;
+            }
+        }
+        if (any) store.savePersonal();
+        for (SharedList l : lists.values()) {
+            boolean ch = false;
+            Iterator<TodoEntry> r = l.rows.iterator();
+            while (r.hasNext()) {
+                TodoEntry e = r.next();
+                if (e.op && e.id != null && e.isDone()) {
+                    r.remove();
+                    ch = true;
+                }
+            }
+            if (ch) localEdit(l.id);
+        }
+    }
+
+    /** Sends my personal list to the server when it changed (OP commands work on it) */
+    private void syncPersonal() {
+        TodoStore store = Core.store();
+        store.ensureLoaded();
+        JsonArray rows = new JsonArray();
+        for (TodoEntry e : store.personal) {
+            JsonObject o = Rows.toJson(e, true);
+            if (e.op) o.addProperty("op", true);
+            o.addProperty("d", e.isDone());
+            o.addProperty("have", e.have);
+            rows.add(o);
+        }
+        String sig = Proto.json(rows);
+        if (sig.equals(personalSent)) return;
+        personalSent = sig;
+        List<JsonArray> parts = chunks(rows);
+        for (int i = 0; i < parts.size(); i++) {
+            JsonObject m = Proto.msg("personal");
+            m.addProperty("part", i);
+            m.addProperty("parts", parts.size());
+            m.add("rows", parts.get(i));
+            send(m);
+        }
     }
 
     // =====================================================================

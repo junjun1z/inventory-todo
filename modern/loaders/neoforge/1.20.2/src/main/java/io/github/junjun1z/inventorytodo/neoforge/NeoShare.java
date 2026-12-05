@@ -70,7 +70,7 @@ public final class NeoShare {
             }
         }));
         IEventBus bus = NeoForge.EVENT_BUS;
-        bus.addListener((ServerStartedEvent e) -> ShareServer.INSTANCE = ShareServer.start(host(e.getServer())));
+        bus.addListener((ServerStartedEvent e) -> ShareServer.INSTANCE = ShareServer.start(host(e.getServer()), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(e.getServer())));
         bus.addListener((ServerStoppingEvent e) -> {
             ShareServer s = ShareServer.INSTANCE;
             ShareServer.INSTANCE = null;

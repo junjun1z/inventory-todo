@@ -85,7 +85,7 @@ public final class ForgeShare {
         ShareServer old = ShareServer.INSTANCE;
         if (old != null) old.stop();
         started = server;
-        ShareServer.INSTANCE = ShareServer.start(host(server));
+        ShareServer.INSTANCE = ShareServer.start(host(server), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(server));
     }
 
     private static void handle(Payload m, CustomPayloadEvent.Context ctx) {

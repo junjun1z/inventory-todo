@@ -184,4 +184,33 @@ public interface Mc {
     default boolean sendToServer(String json) {
         return false;
     }
+
+    // ------------------------------------------------------------------ commands (defaults: not supported)
+
+    /** Block under the crosshair {x, y, z}, or null */
+    default int[] lookedAtBlock() {
+        return null;
+    }
+
+    /** The player's own inventory screen (also creative) */
+    default boolean isPlayerInventory(Object screen) {
+        return false;
+    }
+
+    /**
+     * Stack (count 1) for an item in this version's /give syntax, e.g. {@code minecraft:diamond} or
+     * {@code minecraft:stick{display:{Name:'"x"'}}}.
+     *
+     * @throws IllegalArgumentException with a readable reason if it is not an item
+     */
+    default Object parseItem(String spec) {
+        Object s = stackById(spec);
+        if (s == null) throw new IllegalArgumentException(spec);
+        return copyOne(s);
+    }
+
+    /** Opens the player's inventory screen; false if not possible */
+    default boolean openInventory() {
+        return false;
+    }
 }
