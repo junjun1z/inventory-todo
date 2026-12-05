@@ -117,6 +117,7 @@ public final class ForgeShare {
 
     static void serverStarted(MinecraftServer server) {
         ShareServer.INSTANCE = ShareServer.start(host(server), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(server));
+        io.github.junjun1z.inventorytodo.mc.ServerGameImpl.registerCommand(server);
     }
 
     static void serverStopping() {

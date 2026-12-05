@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -33,7 +32,7 @@ import io.github.junjun1z.inventorytodo.share.OpCommands;
 import io.github.junjun1z.inventorytodo.share.ServerGame;
 import io.github.junjun1z.inventorytodo.share.ShareServer;
 
-/** OP commands' access to the server (1.20.x item NBT). Also registers {@code /invtodo <command>} on the server. */
+/** OP commands' access to the server. Also registers {@code /invtodo <command>} on the server. */
 public final class ServerGameImpl implements ServerGame {
 
     private final MinecraftServer server;
@@ -81,7 +80,8 @@ public final class ServerGameImpl implements ServerGame {
 
     @Override
     public UUID sourcePlayer(Object source) {
-        return src(source).getEntity() instanceof ServerPlayer p ? p.getUUID() : null;
+        return src(source).getEntity() instanceof ServerPlayer ? src(source).getEntity()
+            .getUUID() : null;
     }
 
     @Override
@@ -105,10 +105,7 @@ public final class ServerGameImpl implements ServerGame {
 
     @Override
     public String dimension(Object source) {
-        return src(source).getLevel()
-            .dimension()
-            .location()
-            .toString();
+        return levelId(src(source).getLevel());
     }
 
     // ------------------------------------------------------------------ players
@@ -117,11 +114,10 @@ public final class ServerGameImpl implements ServerGame {
     public List<UUID> players(Object source, String token) {
         List<UUID> out = new ArrayList<>();
         try {
-            StringReader r = new StringReader(token);
-            List<ServerPlayer> found = EntityArgument.players()
+            com.mojang.brigadier.StringReader r = new com.mojang.brigadier.StringReader(token);
+            for (ServerPlayer p : EntityArgument.players()
                 .parse(r)
-                .findPlayers(src(source));
-            for (ServerPlayer p : found) out.add(p.getUUID());
+                .findPlayers(src(source))) out.add(p.getUUID());
         } catch (CommandSyntaxException e) {
             throw new OpCommands.Fail("inventorytodo.op.err.no_player", token);
         }
@@ -133,8 +129,8 @@ public final class ServerGameImpl implements ServerGame {
     public List<String> playerNames() {
         List<String> out = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList()
-            .getPlayers()) out.add(p.getGameProfile()
-                .getName());
+            .getPlayers()) out.add(p.getName()
+                .getString());
         return out;
     }
 
@@ -157,10 +153,10 @@ public final class ServerGameImpl implements ServerGame {
     /** Stack for a /give style item ({@code id{nbt}}); throws IllegalArgumentException (client side too) */
     public static ItemStack parseStack(String spec) {
         try {
-            StringReader r = new StringReader(spec);
+            com.mojang.brigadier.StringReader r = new com.mojang.brigadier.StringReader(spec);
             ItemParser.ItemResult res = ItemParser.parseForItem(BuiltInRegistries.ITEM.asLookup(), r);
             if (r.canRead()) throw new IllegalArgumentException(r.getRemaining());
-            ItemStack st = new ItemStack(res.item(), 1);
+            ItemStack st = new ItemStack(res.item().value(), 1);
             if (res.nbt() != null) st.setTag(res.nbt());
             return st;
         } catch (CommandSyntaxException e) {
@@ -195,8 +191,7 @@ public final class ServerGameImpl implements ServerGame {
     public String serializeOne(Object stack) {
         ItemStack c = st(stack).copy();
         c.setCount(1);
-        return c.save(new CompoundTag())
-            .toString();
+        return c.save(new CompoundTag()).toString();
     }
 
     @Override
@@ -208,10 +203,10 @@ public final class ServerGameImpl implements ServerGame {
     @Override
     public String paperName(Object stack) {
         ItemStack s = st(stack);
-        if (!s.is(Items.PAPER) || !s.hasCustomHoverName()) return null;
+        if (s.getItem() != Items.PAPER || !s.hasCustomHoverName()) return null;
         return s.getHoverName()
             .getString()
-            .replaceAll("§.", "");
+            .replaceAll("\u00a7.", "");
     }
 
     @Override
@@ -227,8 +222,7 @@ public final class ServerGameImpl implements ServerGame {
     @Override
     public String idOfData(String data) {
         try {
-            return TagParser.parseTag(data)
-                .getString("id");
+            return TagParser.parseTag(data).getString("id");
         } catch (Exception e) {
             return null;
         }
@@ -248,18 +242,14 @@ public final class ServerGameImpl implements ServerGame {
         String id = dimension.contains(":") ? dimension : "minecraft:" + dimension;
         if (id.equals("minecraft:nether")) id = "minecraft:the_nether";
         if (id.equals("minecraft:end")) id = "minecraft:the_end";
-        for (ServerLevel l : server.getAllLevels()) if (l.dimension()
-            .location()
-            .toString()
-            .equals(id)) return l;
+        for (ServerLevel l : server.getAllLevels()) if (levelId(l).equals(id)) return l;
         return null;
     }
 
     @Override
     public String levelId(Object level) {
-        return ((ServerLevel) level).dimension()
-            .location()
-            .toString();
+        ServerLevel l = (ServerLevel) level;
+        return l.dimension().location().toString();
     }
 
     @Override

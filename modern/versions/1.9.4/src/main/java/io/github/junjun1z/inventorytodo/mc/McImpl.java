@@ -496,4 +496,32 @@ public class McImpl implements Mc {
         if (k == null || k.getKeyCode() == 0) return null;
         return k.getDisplayName();
     }
+
+    // ------------------------------------------------------------------ commands
+
+    @Override
+    public int[] lookedAtBlock() {
+        net.minecraft.util.math.RayTraceResult h = mc().objectMouseOver;
+        if (h == null || h.typeOfHit != net.minecraft.util.math.RayTraceResult.Type.BLOCK) return null;
+        net.minecraft.util.math.BlockPos p = h.getBlockPos();
+        return new int[] { p.getX(), p.getY(), p.getZ() };
+    }
+
+    @Override
+    public boolean isPlayerInventory(Object screen) {
+        return screen instanceof net.minecraft.client.gui.inventory.GuiInventory
+            || screen instanceof net.minecraft.client.gui.inventory.GuiContainerCreative;
+    }
+
+    @Override
+    public Object parseItem(String spec) {
+        return ServerGameImpl.parseStack(spec);
+    }
+
+    @Override
+    public boolean openInventory() {
+        if (mc().thePlayer == null) return false;
+        mc().displayGuiScreen(new net.minecraft.client.gui.inventory.GuiInventory(mc().thePlayer));
+        return true;
+    }
 }

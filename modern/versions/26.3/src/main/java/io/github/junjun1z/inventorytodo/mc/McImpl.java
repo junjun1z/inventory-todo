@@ -562,6 +562,45 @@ public class McImpl implements Mc {
         return hudOfGui != null ? hudOfGui.get(gui) : gui;
     }
 
+    // ------------------------------------------------------------------ commands
+
+    @Override
+    public int[] lookedAtBlock() {
+        net.minecraft.world.phys.HitResult h = mc().hitResult;
+        if (!(h instanceof net.minecraft.world.phys.BlockHitResult) || h.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        net.minecraft.core.BlockPos p = ((net.minecraft.world.phys.BlockHitResult) h).getBlockPos();
+        return new int[] { p.getX(), p.getY(), p.getZ() };
+    }
+
+    @Override
+    public boolean isPlayerInventory(Object screen) {
+        return screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+            || screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+    }
+
+    @Override
+    public Object parseItem(String spec) {
+        return ServerGameImpl.parseStack(mc().level != null ? mc().level.registryAccess() : net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY), spec);
+    }
+
+    @Override
+    public boolean openInventory() {
+        if (mc().player == null) return false;
+        Object screen = new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc().player);
+        try {
+            // Minecraft.gui.setScreen (26.2+) or Minecraft.setScreen (26.1)
+            try {
+                Object gui = Minecraft.class.getField("gui").get(mc());
+                gui.getClass().getMethod("setScreen", net.minecraft.client.gui.screens.Screen.class).invoke(gui, screen);
+            } catch (NoSuchFieldException | NoSuchMethodException e) {
+                Minecraft.class.getMethod("setScreen", net.minecraft.client.gui.screens.Screen.class).invoke(mc(), screen);
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static String keyName(KeyMapping k) {
         if (k == null || k.isUnbound()) return null;
         return k.getTranslatedKeyMessage()

@@ -48,6 +48,7 @@ public class FabricShare implements ModInitializer {
                 if (json != null && s != null) s.onMessage(id, json);
             });
         });
+        net.fabricmc.fabric.api.command.v1.CommandRegistrationCallback.EVENT.register((d, dedicated) -> io.github.junjun1z.inventorytodo.mc.ServerGameImpl.register(d));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> ShareServer.INSTANCE = ShareServer.start(host(server), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(server)));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ShareServer s = ShareServer.INSTANCE;

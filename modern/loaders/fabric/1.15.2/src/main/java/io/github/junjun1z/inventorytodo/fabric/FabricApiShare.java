@@ -46,6 +46,7 @@ final class FabricApiShare {
                 if (json != null && s != null) s.onMessage(id, json);
             });
         });
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("fabric-commands-v0")) FabricCommands.register();
         ServerLifecycleEvents.SERVER_STARTED.register(server -> ShareServer.INSTANCE = ShareServer.start(host(server), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(server)));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ShareServer s = ShareServer.INSTANCE;

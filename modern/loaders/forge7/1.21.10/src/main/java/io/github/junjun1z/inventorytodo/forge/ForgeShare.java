@@ -55,6 +55,7 @@ public final class ForgeShare {
             .decoder(buf -> new Payload(buf.readByteArray(1 << 21)))
             .consumerMainThread(ForgeShare::handle)
             .add();
+        net.minecraftforge.event.RegisterCommandsEvent.BUS.addListener(e -> io.github.junjun1z.inventorytodo.mc.ServerGameImpl.register(e.getDispatcher()));
         ServerStartedEvent.BUS.addListener(e -> {
             ShareServer.INSTANCE = ShareServer.start(host(e.getServer()), new io.github.junjun1z.inventorytodo.mc.ServerGameImpl(e.getServer()));
         });
