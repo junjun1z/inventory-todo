@@ -45,9 +45,9 @@ Only the settings you change in game are written to the world file; everything e
 | `playersCanEdit` | `true` | `false`: personal lists are read-only. Players can't add, delete, edit, reorder or import rows; text rows can still be ticked. Good for maps where the list is the quest log |
 | `playersCanDeleteOpRows` | `false` | Players may delete rows added by OP commands |
 | `playersCanEditOpRows` | `false` | Players may change the text and goal of rows added by OP commands |
-| `opRowsManualDone` | `false` | Players may tick rows added by OP commands by hand. When off, admin item rows finish only by holding the items, admin text rows only by `/invtodo opdone` |
-| `deleteDoneOpRows` | `true` | Finished admin rows can always be deleted (even when the settings above say no) |
-| `autoRemoveDoneOpRows` | `false` | Finished admin rows disappear by themselves |
+| `opRowsManualDone` | `false` | Players may tick rows added by OP commands by hand. When off, OP item rows finish only by holding the items, OP text rows only by `/invtodo opdone` |
+| `deleteDoneOpRows` | `true` | Finished OP rows can always be deleted (even when the settings above say no) |
+| `autoRemoveDoneOpRows` | `false` | Finished OP rows disappear by themselves |
 | `allowSendRows` | `true` | Players may send rows to each other in chat |
 | `personalList` | `true` | `false`: players have no personal list. The Mine tab is hidden, player commands and import refuse the personal list, OP commands with a player target fail, the HUD skips it. The rows are kept and come back when it is on again. For maps that only use server lists |
 | `sharedLists` | `true` | Players can make shared lists (the Shared tab). Server lists made by OPs always work |
@@ -63,9 +63,9 @@ If no tab is left (personal and shared lists off and the player is in no server 
 
 `server.json` from 1.3 used `"enabled"` for shared lists; it is still read and means the same as `sharedLists`.
 
-## Admin rows
+## OP rows
 
-Rows added with `/invtodo opadd` are **admin rows**. They show a small lock in the panel and follow the `...OpRows` settings above. With the defaults, a player can't remove a quest you gave them, but can clean it up once it is finished. Rows players add themselves are never affected by these settings (except `playersCanEdit`).
+Rows added with `/invtodo opadd` are **OP rows**. They show a small lock in the panel and follow the `...OpRows` settings above. With the defaults, a player can't remove a quest you gave them, but can clean it up once it is finished. Rows players add themselves are never affected by these settings (except `playersCanEdit`).
 
 ## Where data is stored
 

@@ -31,7 +31,7 @@ Mixed setups are fine:
 | with the mod | with the mod | Everything, including shared lists |
 | with the mod | without the mod | The player can join and play normally (no panel, of course), unless the server turns on `requireMod` |
 
-Server settings can be changed in game with `/invtodo opconfig` or in `config/inventorytodo/server.json`. See [Server settings](/reference/server-config) and [For server admins & map makers](/guide/admins).
+Server settings can be changed in game with `/invtodo opconfig` or in `config/inventorytodo/server.json`. See [Server settings](/reference/server-config) and [For server OPs & map makers](/guide/admins).
 
 ## Modpacks
 

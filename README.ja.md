@@ -37,13 +37,13 @@
 
 <p align="center"><img src="docs/share-shared-list.png" alt="共有リスト：マウスを乗せると各プレイヤーの所持数が分かる" width="640"></p>
 
-### サーバー管理者・マップ制作者向け（1.4 の新機能）
+### サーバーの OP・マップ制作者向け（1.4 の新機能）
 
 - **OP・コマンドブロック用コマンド**（サーバーに mod が必要）：`/invtodo opadd <対象> item|text|chest ...` で行を追加（チェストのアイテムは目標数に、名前付きの紙はテキスト行に。`once`・`silent`）、`opremove`、`opclear`、`opdone` / `opundone`（クエストの完了）、`opview`、`opcheck`（コンパレーター用に行を数える）、`opswitch`、`oplist ...`（所有者のないサーバーのリスト。`createfor @a Quest-` でプレイヤーごとに 1 つ、対象は `oplistfor Quest- @p`）。
 - **パネルのタブ**（自分・共有・サーバー）と、見出し付きの HUD・**ピン留めしたリスト**（複数を縦に表示）。
-- **ゲーム内のサーバー設定**：`/invtodo opconfig` で設定画面（mod の必須化、読み取り専用、個人リストのオフ、管理者の行のルール、サーバーのリストを HUD に固定、タブ名、上限）。ワールドに保存されるので、配布マップも設定ごと配れます。
+- **ゲーム内のサーバー設定**：`/invtodo opconfig` で設定画面（mod の必須化、読み取り専用、個人リストのオフ、OP の行のルール、サーバーのリストを HUD に固定、タブ名、上限）。ワールドに保存されるので、配布マップも設定ごと配れます。
 - **プレイヤー用コマンド**（OP 不要）：`/invtodo add item|text|chest`、`remove`、`clear [done]`、`show`。
-- 手順つきのガイド：[サーバー管理者・マップ制作者向け](https://junjun-lab.vercel.app/inventory-todo/ja/guide/admins)
+- 手順つきのガイド：[サーバーの OP・マップ制作者向け](https://junjun-lab.vercel.app/inventory-todo/ja/guide/admins)
 
 ### クライアントとサーバー
 

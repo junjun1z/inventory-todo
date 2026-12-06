@@ -31,7 +31,7 @@ Minecraft 1.20 と 1.20.1 では、Forge 版の jar が NeoForge でも動きま
 | mod あり | mod あり | 共有リストを含むすべて |
 | mod あり | mod なし | 普通に参加して遊べます（パネルは出ません）。サーバーが `requireMod` をオンにしているときを除く |
 
-サーバーの設定はゲーム内の `/invtodo opconfig` か `config/inventorytodo/server.json` で変えられます。→ [サーバー設定](/ja/reference/server-config)、[サーバー管理者・マップ制作者向け](/ja/guide/admins)
+サーバーの設定はゲーム内の `/invtodo opconfig` か `config/inventorytodo/server.json` で変えられます。→ [サーバー設定](/ja/reference/server-config)、[サーバーの OP・マップ制作者向け](/ja/guide/admins)
 
 ## Modpack に入れる
 

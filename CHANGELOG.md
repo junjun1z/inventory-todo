@@ -6,7 +6,7 @@ The release workflow uses the section that matches the tag as the release notes.
 ## [1.4.0]
 
 ### Added
-- **Commands for server admins and map makers** (OP level 2, the server console and **command blocks**; the server needs the mod):
+- **Commands for server OPs and map makers** (OP level 2, the server console and **command blocks**; the server needs the mod):
   - `/invtodo opadd <target> item|text|chest ...` adds rows to players' lists. `chest <x> <y> <z> [in <dimension>]` reads a container: same items are merged into one goal, a **renamed paper** becomes a text row. Options `once` (skip rows that are already there) and `silent` (no chat notice).
   - `opremove` (with `chest` the exact opposite of `opadd chest`), `opclear [done]`, `opdone` / `opundone` (tick quests, e.g. when a boss dies), `opview`.
   - `opcheck <target> item|text ... [count] [done]` counts matching rows without changing anything: one list = number of rows, a selector with several players = number of players with a match. Made for comparators and quest chains.
@@ -16,15 +16,18 @@ The release workflow uses the section that matches the tag as the release notes.
   - The result is the number of rows changed (for `opcheck` the count); a result of 0 makes the command fail, so a comparator behind a command block lights up only when something changed or matched. `/execute store result` gets the number; 1.8–1.12.2 also fill the `QueryResult` stat.
 - **Three kinds of lists and panel tabs**: personal list (**Mine**), shared lists made by players (**Shared**) and server lists made by OPs (**Server**). Tabs appear on servers with the mod; click the shown tab again to pick another list of that kind. The Shared tab offers "+ New shared list" even before there is one. A red **!** marks a tab whose lists got new rows. OPs can manage server lists from the panel (add players without an invite, remove, rename, disband), act as owner on shared lists they are in, and show every server list of the server (lists they are not in are grey and can be edited without joining).
 - **HUD**: a header names the list (`Mine`, `Shared: Base`, `Server: Quest-Steve`). New **pinned lists**: show several lists stacked, each with its own row count and hide-done setting (panel settings; on 1.7.10 the ⇄ menu).
-- **Admin rows**: rows added by OP commands show a lock. By default players can't delete, edit or tick them; item rows finish by holding the items, text rows by `opdone`. Finished admin rows can be deleted.
+- **OP rows**: rows added by OP commands show a lock. By default players can't delete, edit or tick them; item rows finish by holding the items, text rows by `opdone`. Finished OP rows can be deleted.
 - **Server settings in game**: `/invtodo opconfig` opens a server settings screen (switches, number fields, descriptions on hover, reset to default; all versions including 1.7.10), or `/invtodo opconfig <setting> <value>`. Settings: `requireMod` (kick players without the mod), `playersCanEdit`, `playersCanDeleteOpRows`, `playersCanEditOpRows`, `opRowsManualDone`, `deleteDoneOpRows`, `autoRemoveDoneOpRows`, `allowSendRows`, `personalList` (turn personal lists off for maps), `sharedLists`, `maxListsPerPlayer`, `maxRowsPerList`, `maxChestRows`, `hudForceServerList` (keep the player's server list on top of the HUD), `tabNameMine` / `tabNameShared` / `tabNameServer` (rename the tabs; text fields in the settings screen). `opconfig <setting> default` resets a setting. Changed values are saved in the world (`<world>/data/inventorytodo/settings.json`) and override `config/inventorytodo/server.json`, so maps keep their settings.
 - **Player commands** (no OP, work on any server): `/invtodo add item <id> [count]`, `add text "<text>"`, `add chest` (the container you look at), `remove item|text|chest`, `clear [done]`, `show` (print the list in chat). They edit the list that is shown. `/invtodo switch` also takes `personal`, `sharelist <name>`, `oplist <name>` and `oplistfor <prefix>`.
 - Tab completion for the new commands (except Forge 1.14–1.17.1 and Fabric 1.14–1.16.1, as before).
-- Wiki: new page "For server admins & map makers" with a quest-map walkthrough, plus the full command and server settings reference.
+- **`/invtodo help` in groups**: My list, Switching lists, Shared lists, Other, and for OPs only OP: rows, OP: list management, OP: settings. One line per command; hover shows the full usage, click puts the command into the chat. `/invtodo help <group>` (e.g. `help op`, `help sharelist`) shows one group.
+- Wiki: new page "For server OPs & map makers" with a quest-map walkthrough, plus the full command and server settings reference.
 
 ### Changed
 - `server.json`: `enabled` is now called `sharedLists` (the old name is still read).
 - `/invtodo share ...` is now `/invtodo sharelist ...` (`share` still works).
+- Menus only show what you can do: players don't see rename / disband / remove on server lists or on shared lists they don't own, and row actions the server settings forbid (edit, tick, delete, send) are left out instead of being refused.
+- Wording: "admin" is now "OP" everywhere (settings screen, notices, wiki).
 
 ## [1.3.0] - 2026-12-01
 

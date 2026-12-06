@@ -37,14 +37,14 @@ A to-do list right next to your inventory — notes and item goals that count up
 
 <p align="center"><img src="docs/share-shared-list.png" alt="A shared list: the hover shows how many each player has" width="640"></p>
 
-### For server admins & map makers (new in 1.4)
+### For server OPs & map makers (new in 1.4)
 
 - **OP / command-block commands** (the server needs the mod): `/invtodo opadd <target> item|text|chest ...` adds rows (a chest's items become goals, renamed paper becomes a text row; `once`, `silent`), `opremove`, `opclear`, `opdone` / `opundone` (tick quests), `opview`, `opcheck` (count rows for comparators), `opswitch`, `oplist ...` (server lists without an owner; `createfor @a Quest-` = one server list per player, target `oplistfor Quest- @p`). Targets: a player or selector = their personal list, `sharelist <name>`, `oplist <name>`, `oplistfor <prefix> <players>`. In command blocks a command that changed nothing fails, so comparators react only to real changes.
 - **Panel tabs** Mine / Shared / Server, and HUD headers with **pinned lists** (several lists stacked).
-- **Admin rows** show a lock; by default players can't delete, edit or tick them until they are finished.
-- **Server settings in game**: `/invtodo opconfig` opens a settings screen (require the mod, read-only lists, personal lists off, admin-row rules, server list always on the HUD, tab names, limits). Saved in the world, so maps keep them.
+- **OP rows** show a lock; by default players can't delete, edit or tick them until they are finished.
+- **Server settings in game**: `/invtodo opconfig` opens a settings screen (require the mod, read-only lists, personal lists off, OP-row rules, server list always on the HUD, tab names, limits). Saved in the world, so maps keep them.
 - **Player commands** (no OP): `/invtodo add item|text|chest`, `remove`, `clear [done]`.
-- Guide with a quest-map walkthrough: [For server admins & map makers](https://junjun-lab.vercel.app/inventory-todo/guide/admins).
+- Guide with a quest-map walkthrough: [For server OPs & map makers](https://junjun-lab.vercel.app/inventory-todo/guide/admins).
 
 ### Client and server
 

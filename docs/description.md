@@ -23,7 +23,7 @@
 - **Counts open containers too** — with a chest open, the counts include what is inside it (can be turned off).
 - **Per-world or global lists** — every world and server has its own list by default; switch to one list for all worlds if you prefer.
 - **Share your list with friends** — send rows to another player, copy/paste lists, or keep a shared team list on a server (see below). *New in 1.3*
-- **For server admins & map makers** — OPs and command blocks can put quests into players' lists (text, items or a whole chest), tick them when the boss dies, and lock the settings. *New in 1.4*
+- **For server OPs & map makers** — OPs and command blocks can put quests into players' lists (text, items or a whole chest), tick them when the boss dies, and lock the settings. *New in 1.4*
 - **Key bindings** — add the hovered item with a key, toggle the HUD, and more.
 - **Remembers exact items** — metadata and NBT are kept, so specific machines, circuits or named items are counted correctly. Lists are saved per world/server and survive mods being added or removed.
 - **10 languages** — English, 日本語, 简体中文, 繁體中文, 한국어, Русский, Deutsch, Français, Español, Português (Brasil).
@@ -46,7 +46,7 @@
 
 **Commands:** `/invtodo` (alias `/itodo`) — `help`, `sharelist create | invite | accept | decline | leave | kick | disband | owner | list`, `switch personal | sharelist <name> | oplist <name> | <name>`, `block` / `unblock <player>`, `add` / `remove` / `clear` / `show`, and the OP commands below. Everything is also available with the mouse. On Forge 1.14–1.17.1 and Fabric 1.14–1.16.1 the commands work but have no tab completion.
 
-## For server admins & map makers (new in 1.4)
+## For server OPs & map makers (new in 1.4)
 
 With the mod on the server, operators, the console and **command blocks** can write into players' lists:
 
@@ -54,7 +54,7 @@ With the mod on the server, operators, the console and **command blocks** can wr
 - `/invtodo opdone` / `opundone` — tick quests, e.g. when a boss dies. `opremove`, `opclear`, `opview` for the rest.
 - `/invtodo oplist createfor @a Quest-` — give every player **their own server list**: they can't leave or delete it, it has its own **Server** tab, and their personal list stays theirs. Write into it with the target `oplistfor Quest- @p`.
 - `/invtodo opcheck ... done` — count finished rows for a comparator (quest chains); `opswitch` — change the list players see.
-- `/invtodo opconfig` — server settings screen: require the mod, read-only lists, personal lists off, whether players may delete/edit/tick admin rows, auto-remove finished rows, keep the server list on the HUD, rename the tabs, limits. Saved in the world, so a map keeps them.
+- `/invtodo opconfig` — server settings screen: require the mod, read-only lists, personal lists off, whether players may delete/edit/tick OP rows, auto-remove finished rows, keep the server list on the HUD, rename the tabs, limits. Saved in the world, so a map keeps them.
 - Rows added by OPs show a lock; in command blocks a command that changed nothing fails, so comparators react only to real changes.
 
 Players get commands too, no OP needed: `/invtodo add item|text|chest`, `remove`, `clear [done]`, `show`. The HUD can show several **pinned lists** at once, each with a header.

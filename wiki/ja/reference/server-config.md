@@ -45,9 +45,9 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 | `playersCanEdit` | `true` | `false`：個人リストが読み取り専用になる。追加・削除・編集・並べ替え・インポートができない（テキスト行のチェックはできる）。リストをクエストログにするマップ向け |
 | `playersCanDeleteOpRows` | `false` | OP コマンドで追加された行をプレイヤーが削除できる |
 | `playersCanEditOpRows` | `false` | OP コマンドで追加された行の文字と目標数をプレイヤーが変えられる |
-| `opRowsManualDone` | `false` | OP コマンドで追加された行をプレイヤーが手でチェックできる。オフなら管理者のアイテム行はアイテムを持ったときだけ、テキスト行は `/invtodo opdone` だけで完了 |
-| `deleteDoneOpRows` | `true` | 完了した管理者の行はいつでも削除できる（上の設定で禁止していても） |
-| `autoRemoveDoneOpRows` | `false` | 完了した管理者の行が自動で消える |
+| `opRowsManualDone` | `false` | OP コマンドで追加された行をプレイヤーが手でチェックできる。オフなら OP のアイテム行はアイテムを持ったときだけ、テキスト行は `/invtodo opdone` だけで完了 |
+| `deleteDoneOpRows` | `true` | 完了した OP の行はいつでも削除できる（上の設定で禁止していても） |
+| `autoRemoveDoneOpRows` | `false` | 完了した OP の行が自動で消える |
 | `allowSendRows` | `true` | プレイヤー同士でチャットを使って行を送れる |
 | `personalList` | `true` | `false`：個人リストを使えない。「自分」タブが消え、個人リストへのプレイヤーのコマンドとインポートは拒否、プレイヤーを対象にした OP コマンドはエラー、HUD にも出ない。行は消えず、オンに戻すと元どおり。サーバーのリストだけを使うマップ向け |
 | `sharedLists` | `true` | プレイヤーが共有リストを作れる（「共有」タブ）。OP が作るサーバーのリストは常に使える |
@@ -63,9 +63,9 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 
 1.3 の `server.json` の `"enabled"`（共有リスト）もそのまま読まれ、`sharedLists` と同じ意味になります。
 
-## 管理者の行
+## OP の行
 
-`/invtodo opadd` で追加した行は **管理者の行** です。パネルで小さな鍵が付き、上の `...OpRows` の設定に従います。既定値なら、渡したクエストをプレイヤーが消すことはできず、完了したら片付けられます。プレイヤーが自分で追加した行は、これらの設定の影響を受けません（`playersCanEdit` を除く）。
+`/invtodo opadd` で追加した行は **OP の行** です。パネルで小さな鍵が付き、上の `...OpRows` の設定に従います。既定値なら、渡したクエストをプレイヤーが消すことはできず、完了したら片付けられます。プレイヤーが自分で追加した行は、これらの設定の影響を受けません（`playersCanEdit` を除く）。
 
 ## データの保存場所
 

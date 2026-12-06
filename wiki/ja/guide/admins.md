@@ -1,8 +1,8 @@
 ---
-description: サーバー管理者・マップ制作者向けの Inventory ToDo。プレイヤーごとにサーバーのリストを渡し、チェストやコマンドブロックから行を入れ、ボスを倒したらクエストを完了にし、設定を固定する。
+description: サーバーの OP・マップ制作者向けの Inventory ToDo。プレイヤーごとにサーバーのリストを渡し、チェストやコマンドブロックから行を入れ、ボスを倒したらクエストを完了にし、設定を固定する。
 ---
 
-# サーバー管理者・マップ制作者向け <Badge type="tip" text="1.4.0+" />
+# サーバーの OP・マップ制作者向け <Badge type="tip" text="1.4.0+" />
 
 サーバーに Inventory ToDo を入れると、OP やコマンドブロックがプレイヤーのリストに書き込めるようになります。たとえば：
 
@@ -143,19 +143,19 @@ OP はパネルからもサーバーのリストを管理できます。OP が�
 | チェックを戻す（繰り返しのクエスト） | `/invtodo opundone oplistfor Quest- @a text "毎日：小麦 64 個"` |
 | 新しい章を始める | `/invtodo opclear oplistfor Quest- @p done silent` のあと `opadd ... chest ...` |
 | チーム全体で 1 つのリスト | `/invtodo oplist create "Red team"` と `/invtodo oplist add "Red team" @a[team=red]`、以後は対象に `oplist "Red team"` |
-| プレイヤーの個人リストにメモ | `/invtodo opadd Steve text "管理者に話しかけて"` |
+| プレイヤーの個人リストにメモ | `/invtodo opadd Steve text "OP に話しかけて"` |
 | プレイヤーのリストを見る | `/invtodo opview Steve` |
 
 オプション：
 
 - `once` — 同じ行がまだないときだけ追加。
-- `silent` — プレイヤーにチャットで知らせない（既定では「管理者が … に 2 行を追加しました」と出ます）。
+- `silent` — プレイヤーにチャットで知らせない（既定では「OP が … に 2 行を追加しました」と出ます）。
 
-### パネルでの管理者の行
+### パネルでの OP の行
 
 あなたが追加した行には鍵のマークが付きます。既定の設定では、完了するまでプレイヤーは削除・編集・チェックできません：
 
-![鍵の付いた管理者の行と、鍵のないプレイヤー自身のメモ](/images/ja/ops-locked.webp)
+![鍵の付いた OP の行と、鍵のないプレイヤー自身のメモ](/images/ja/ops-locked.webp)
 
 ## 補足
 

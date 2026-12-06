@@ -1,5 +1,5 @@
 ---
-description: Inventory ToDo chat commands. /invtodo (alias /itodo) for players, and OP / command-block commands for server admins and map makers.
+description: Inventory ToDo chat commands. /invtodo (alias /itodo) for players, and OP / command-block commands for server OPs and map makers.
 ---
 
 # Commands
@@ -11,6 +11,25 @@ Inventory ToDo has one command, **`/invtodo`**, with the short alias **`/itodo`*
 - [OP commands](#op-commands): change other players' lists and the server settings. For operators and command blocks; the server needs the mod.
 
 Tab completion works on every version except Forge 1.14–1.17.1 and Fabric 1.14–1.16.1, where the commands work without it.
+
+## Help in chat <Badge type="tip" text="1.4.0+" />
+
+`/invtodo help` (or `/invtodo` alone) lists the commands in groups: **My list**, **Switching lists**, **Shared lists** and **Other**, and for OPs also **OP: rows**, **OP: list management** and **OP: settings**. Each command is one line; hover it to see the full usage, click it to put the command into the chat field.
+
+The full list is long for OPs, so `/invtodo help <group>` shows only one group:
+
+| Group | Commands |
+|---|---|
+| `list` | `add`, `remove`, `clear`, `show` |
+| `switch` | `switch` |
+| `sharelist` | `sharelist ...` |
+| `other` | `block`, `unblock`, `help` |
+| `op` (OPs) | all three OP groups |
+| `oprows` (OPs) | `opadd`, `opremove`, `opclear`, `opdone`, `opundone`, `opcheck`, `opview` |
+| `oplist` (OPs) | `oplist ...`, `opswitch` |
+| `opconfig` (OPs) | `opconfig` |
+
+Groups you can't use are not shown (for example `switch` and `sharelist` on a server without the mod). On the server console and in command blocks, `/invtodo help` lists the OP groups with every usage line.
 
 ## Player commands
 
@@ -47,7 +66,7 @@ If the server turned off editing (`playersCanEdit`) or personal lists (`personal
 
 | Command | What it does |
 |---|---|
-| `/invtodo help` | Lists the commands (also `/invtodo` alone) |
+| `/invtodo help [<group>]` | Lists the commands in groups (also `/invtodo` alone), see [Help in chat](#help-in-chat) |
 | `/invtodo sharelist create <name>` | New shared list from your whole personal list |
 | `/invtodo sharelist invite <player>` | Invites a player to the shared list that is shown |
 | `/invtodo sharelist accept` | Accepts the latest invite |
@@ -72,7 +91,7 @@ If the server turned off editing (`playersCanEdit`) or personal lists (`personal
 
 ## OP commands
 
-For operators (permission level 2), the server console and **command blocks**. The server needs Inventory ToDo. For a step-by-step example, see [For server admins & map makers](/guide/admins).
+For operators (permission level 2), the server console and **command blocks**. The server needs Inventory ToDo. For a step-by-step example, see [For server OPs & map makers](/guide/admins).
 
 | Command | What it does |
 |---|---|
@@ -139,7 +158,7 @@ Coordinates can be relative to the sender (`~ ~-1 ~`), like in vanilla commands.
 
 ### Rows added by OP commands
 
-Rows added with `opadd` are **admin rows** and show a lock. By default players can't delete, edit or tick them: item rows finish when the player holds the items, text rows when you run `opdone`. Finished admin rows can be deleted. All of this can be changed in the [server settings](/reference/server-config).
+Rows added with `opadd` are **OP rows** and show a lock. By default players can't delete, edit or tick them: item rows finish when the player holds the items, text rows when you run `opdone`. Finished OP rows can be deleted. All of this can be changed in the [server settings](/reference/server-config).
 
 ### Checking progress
 

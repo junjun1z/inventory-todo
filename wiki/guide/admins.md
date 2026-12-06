@@ -1,8 +1,8 @@
 ---
-description: Inventory ToDo for server admins and map makers. Give players their own server list, fill it from chests and command blocks, tick quests on boss kills, and lock the settings.
+description: Inventory ToDo for server OPs and map makers. Give players their own server list, fill it from chests and command blocks, tick quests on boss kills, and lock the settings.
 ---
 
-# For server admins & map makers <Badge type="tip" text="1.4.0+" />
+# For server OPs & map makers <Badge type="tip" text="1.4.0+" />
 
 With Inventory ToDo on the server, operators and command blocks can write into players' lists. Use it for:
 
@@ -143,19 +143,19 @@ The player sees "Now showing: Ch2-Steve". With `hudForceServerList` on, the HUD 
 | Undo a tick (repeatable quests) | `/invtodo opundone oplistfor Quest- @a text "Daily: 64 wheat"` |
 | Start a new chapter | `/invtodo opclear oplistfor Quest- @p done silent`, then `opadd ... chest ...` |
 | One list for a whole team | `/invtodo oplist create "Red team"` + `/invtodo oplist add "Red team" @a[team=red]`, then target `oplist "Red team"` |
-| A note in a player's personal list | `/invtodo opadd Steve text "Talk to an admin"` |
+| A note in a player's personal list | `/invtodo opadd Steve text "Talk to an OP"` |
 | Check what a player has | `/invtodo opview Steve` |
 
 Options:
 
 - `once` — add only if the same row is not there yet.
-- `silent` — no chat message for the players (by default they see "An admin added 2 row(s) to ...").
+- `silent` — no chat message for the players (by default they see "An OP added 2 row(s) to ...").
 
-### Admin rows in the panel
+### OP rows in the panel
 
 Rows you add are marked with a lock. With the default settings players can't delete, edit or tick them until they are finished:
 
-![Admin rows with a lock, the player's own note without](/images/ops-locked.webp)
+![OP rows with a lock, the player's own note without](/images/ops-locked.webp)
 
 ## Notes
 

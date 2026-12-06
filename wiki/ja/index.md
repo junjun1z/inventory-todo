@@ -40,7 +40,7 @@ features:
   - title: 友だちと共有
     details: "1.3.0+: どのサーバーでもプレイヤーに行を送れて、リストのコピー＆貼り付けもできます。サーバーに mod があればチームの共有リストも。"
     link: /ja/guide/sharing
-  - title: サーバー管理者・マップ制作者向け
+  - title: サーバーの OP・マップ制作者向け
     details: "1.4.0+: OP やコマンドブロックが、文字・アイテム・チェストの中身からプレイヤーのリストにクエストを書き込み、ボスを倒したら完了にできます。"
     link: /ja/guide/admins
 ---
@@ -58,7 +58,7 @@ features:
 | インストールしたい | [インストール](/ja/guide/getting-started)、[対応バージョン](/ja/reference/versions) |
 | 基本を知りたい | [パネル](/ja/guide/panel)、[アイテムの追加](/ja/guide/adding-items)、[目標数とカウント](/ja/guide/goals) |
 | 友だちと使いたい | [共有](/ja/guide/sharing)、[コマンド](/ja/reference/commands) |
-| サーバーを運営する・マップを作る | [サーバー管理者・マップ制作者向け](/ja/guide/admins)、[サーバー設定](/ja/reference/server-config) |
+| サーバーを運営する・マップを作る | [サーバーの OP・マップ制作者向け](/ja/guide/admins)、[サーバー設定](/ja/reference/server-config) |
 | 見た目を変えたい | [設定とキー割り当て](/ja/reference/settings)、[パネルの位置と最小化](/ja/guide/positions)、[HUD](/ja/guide/hud) |
 
 **ダウンロード:** [Modrinth](https://modrinth.com/mod/inventory-todo) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/inventory-todo) · [ソースコード](https://github.com/junjun1z/inventory-todo)
