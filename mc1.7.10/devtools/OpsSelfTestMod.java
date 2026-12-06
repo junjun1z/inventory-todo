@@ -315,6 +315,8 @@ public class OpsSelfTestMod {
                 "OP row is locked",
                 g != null && Rules.locked(g) && !Rules.canDelete(g) && !Rules.canEdit(g) && !Rules.canTick(g),
                 null);
+            String lt = net.minecraft.util.StatCollector.translateToLocal("inventorytodo.op.tip.locked");
+            check("lock tooltip is short", "Locked".equals(lt) || "ロック中".equals(lt), lt);
             store().personal.add(TodoEntry.note("My own note"));
             store().savePersonal();
             return openInventory();
