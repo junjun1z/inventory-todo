@@ -24,7 +24,9 @@ The panel shows a tab for each kind that is in use. The Shared tab appears when 
 
 ![The panel with its three tabs](/images/ops-tabs.webp)
 
-OPs can manage server lists from the panel, too: when an OP is a member, the members line offers add player (no invite needed), remove, rename and disband. On shared lists an OP member can do everything the owner can. In the Server tab's list picker an OP can tick **Show all server lists** to see and edit every server list without joining it (lists they are not in are grey).
+![Members menu of a server list for an OP: Add player..., Remove..., Rename..., Leave..., Disband...](/images/ops-members-oplist.webp)
+
+OPs can manage server lists from the panel, too: when an OP is a member, the members line offers **Add player...** (no invite needed), **Remove...**, **Rename...**, **Leave...** and **Disband...**. Players who are not OP only see an info line there; menus never show actions a player can't use. On shared lists an OP member can do everything the owner can. In the Server tab's list picker an OP can tick **Show all server lists** to see and edit every server list without joining it (lists they are not in are grey).
 
 ## Give every player their own list
 
@@ -153,7 +155,7 @@ Options:
 
 ### OP rows in the panel
 
-Rows you add are marked with a lock. With the default settings players can't delete, edit or tick them until they are finished:
+Rows you add are marked with a lock. With the default settings players can't delete, edit or tick them until they are finished. Hovering the lock shows **Locked** with what is not allowed ("Can't delete", "Can't edit"), and the row's right-click menu leaves those actions out:
 
 ![OP rows with a lock, the player's own note without](/images/ops-locked.webp)
 
@@ -163,3 +165,4 @@ Rows you add are marked with a lock. With the default settings players can't del
 - The commands need operator level 2 (or a command block). The server console works too.
 - Feedback goes to the sender in their language when they have the mod; the console and command blocks get English.
 - Players can also edit their own list with commands (`/invtodo add`, `remove`, `clear`) without being OP.
+- `/invtodo help op` lists all OP commands in chat; hover a line for the full usage, click it to put the command into the chat field. See [Help in chat](/reference/commands#help-in-chat).

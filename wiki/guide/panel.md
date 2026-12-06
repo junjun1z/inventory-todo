@@ -58,6 +58,10 @@ Right-click a row for more actions:
 | Move up / Move down | Reorders the row |
 | Send this row... / Copy this row | Sends or copies just this row. See [Sharing](./sharing) <Badge type="tip" text="1.3.0+" /> |
 | Add to shared list... | Copies the row into one of your shared lists (only when the server has the mod) <Badge type="tip" text="1.3.0+" /> |
+
+The menu only lists what you can do with that row <Badge type="tip" text="1.4.0+" />. On a server with Inventory ToDo, actions the [server settings](/reference/server-config) don't allow are left out instead of being refused after a click. For example, a locked row added by an OP has no Edit text, Toggle done or Delete:
+
+![Menu of a locked OP row: Add ingredients, Move down, Send this row..., Copy this row, Add to shared list...](/images/ops-menu-locked.webp)
 | Delete | Removes the row |
 
 ## Footer

@@ -319,6 +319,61 @@ public class DevPlatformImpl implements DevPlatform {
     }
 
     @Override
+    public void moveMouse(double x, double y) {
+        try {
+            double s = mc().getWindow().getGuiScale();
+            java.lang.reflect.Field fx = net.minecraft.client.MouseHandler.class.getDeclaredField("xpos");
+            java.lang.reflect.Field fy = net.minecraft.client.MouseHandler.class.getDeclaredField("ypos");
+            fx.setAccessible(true);
+            fy.setAccessible(true);
+            fx.setDouble(mc().mouseHandler, x * s);
+            fy.setDouble(mc().mouseHandler, y * s);
+        } catch (Throwable t) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("move mouse: " + t);
+        }
+    }
+
+    @Override
+    public int[] findChatSuggest(String prefix) {
+        try {
+            java.lang.reflect.Method ticks = io.github.junjun1z.inventorytodo.mc.McImpl.class.getDeclaredMethod("guiTicks");
+            ticks.setAccessible(true);
+            int t = (Integer) ticks.invoke(null);
+            int h = mc().getWindow().getGuiScaledHeight();
+            for (int y = 20; y < h - 12; y += 2) {
+                for (int x = 2; x < 320; x += 2) {
+                    net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder f = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc().font, x, y);
+                    io.github.junjun1z.inventorytodo.mc.McImpl.chatComponent().captureClickableText(f, h, t,
+                        net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND);
+                    net.minecraft.network.chat.Style st = f.result();
+                    if (st != null && st.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.SuggestCommand sc && sc.command().startsWith(prefix))
+                        return new int[] { x, y };
+                }
+            }
+        } catch (Throwable e) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("findChatSuggest: " + e);
+        }
+        return null;
+    }
+
+    @Override
+    public String chatInput() {
+        Object s = io.github.junjun1z.inventorytodo.mc.McImpl.currentScreen();
+        if (!(s instanceof net.minecraft.client.gui.screens.ChatScreen)) return null;
+        try {
+            for (Class<?> c = s.getClass(); c != null; c = c.getSuperclass())
+                for (java.lang.reflect.Field f : c.getDeclaredFields())
+                    if (f.getType() == net.minecraft.client.gui.components.EditBox.class) {
+                        f.setAccessible(true);
+                        return ((net.minecraft.client.gui.components.EditBox) f.get(s)).getValue();
+                    }
+        } catch (Throwable e) {
+            io.github.junjun1z.inventorytodo.core.Log.warn("chatInput: " + e);
+        }
+        return null;
+    }
+
+    @Override
     public int[] findChatButton(String commandPrefix) {
         int h = mc().getWindow().getGuiScaledHeight();
         for (int y = h - 120; y < h - 12; y += 2) {

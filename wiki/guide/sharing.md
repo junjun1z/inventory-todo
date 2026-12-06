@@ -105,7 +105,9 @@ Click it for the members menu:
 |---|---|
 | Invite... | Any member. The picker lists online players who have Inventory ToDo |
 | Leave... | Any member |
-| Remove..., Rename..., Transfer owner..., Disband... | The owner |
+| Remove..., Rename..., Transfer owner..., Disband... | The owner (and server OPs) |
+
+The menu only shows what you can do <Badge type="tip" text="1.4.0+" />: a member who is not the owner sees **Invite...** and **Leave...**. On a [server list](/guide/admins#three-kinds-of-lists) (made by OPs) players only see the line "Server list: only OPs can change its members"; OPs get **Add player...**, **Remove...**, **Rename...**, **Leave...** and **Disband...**.
 
 The invited player gets a chat message with **[Join]** and **[Decline]**. An invite expires after 5 minutes. Open invites also appear in the list switcher.
 

@@ -83,6 +83,19 @@ public interface DevPlatform {
         return null;
     }
 
+    /** Moves the game's mouse to a GUI position (hover tooltips). Default: nothing. */
+    default void moveMouse(double x, double y) {}
+
+    /** Finds chat text whose click puts a command starting with this text into the chat field: {x, y}, or null */
+    default int[] findChatSuggest(String prefix) {
+        return null;
+    }
+
+    /** Text of the open chat field, or null */
+    default String chatInput() {
+        return null;
+    }
+
     /** Runs a command on the integrated server */
     default void serverCommand(String cmd) {}
 

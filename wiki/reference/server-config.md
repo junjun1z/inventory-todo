@@ -14,7 +14,7 @@ The mod is optional on servers. When it is installed, it adds [shared lists](/gu
 - Click a number or a name field, type and press Enter. An empty tab name means the translated default.
 - Hover a name to see what it does and its default. The ↺ button sets the default again.
 
-Changes apply to all players at once and are saved in the world, no restart needed. Press Done or Esc to close. Players who are not OP cannot change anything (the server checks it).
+Changes apply to all players at once, no restart needed. They are saved in the world (`<world>/data/inventorytodo/settings.json`, see [In files](#changing-settings) below). Press Done or Esc to close. Players who are not OP cannot change anything (the server checks it).
 
 ![The server settings screen](/images/ops-settings.webp)
 
@@ -36,6 +36,10 @@ Changes apply to all players at once and are saved in the world, no restart need
 | `<world>/data/inventorytodo/settings.json` | Values changed with `opconfig`. They override `server.json` and travel with the world, so a **map** keeps its settings when you share it |
 
 Only the settings you change in game are written to the world file; everything else still comes from `server.json`.
+
+::: warning Which file wins
+`/invtodo opconfig` (the command and the settings screen) **always writes to `<world>/data/inventorytodo/settings.json`**, never to `server.json`. A setting in the world file **overrides** the same setting in `config/inventorytodo/server.json`, so editing `server.json` later has no effect on a setting that was changed in game. `opconfig <setting> default` also writes the mod's default into the world file. To let `server.json` decide again, stop the server and remove that setting (or the whole `settings.json`) from the world folder.
+:::
 
 ## All settings
 

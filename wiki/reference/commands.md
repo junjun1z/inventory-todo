@@ -29,7 +29,9 @@ The full list is long for OPs, so `/invtodo help <group>` shows only one group:
 | `oplist` (OPs) | `oplist ...`, `opswitch` |
 | `opconfig` (OPs) | `opconfig` |
 
-Groups you can't use are not shown (for example `switch` and `sharelist` on a server without the mod). On the server console and in command blocks, `/invtodo help` lists the OP groups with every usage line.
+Groups you can't use are not shown (for example `switch` and `sharelist` on a server without the mod, or the OP groups for players who are not OP). The last line lists the group names; click it to type `/invtodo help `. On the server console and in command blocks, `/invtodo help` lists the OP groups with every usage line.
+
+![/invtodo help oprows with the mouse over the opadd line: the full usage of opadd and the targets](/images/ops-help.webp)
 
 ## Player commands
 

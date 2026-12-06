@@ -14,7 +14,7 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 - 数値や名前の欄はクリックして入力し、Enter で決定します。タブ名を空にすると各言語の既定の名前になります。
 - 名前にマウスを乗せると説明と初期値が出ます。↺ ボタンで初期値に戻ります。
 
-変更は全員にすぐ反映され、ワールドに保存されます。再起動は要りません。「完了」か Esc で閉じます。OP でないプレイヤーは変更できません（サーバーが確認します）。
+変更は全員にすぐ反映されます。再起動は要りません。保存先はワールドの `<world>/data/inventorytodo/settings.json` です（下の「ファイルで」を参照）。「完了」か Esc で閉じます。OP でないプレイヤーは変更できません（サーバーが確認します）。
 
 ![サーバー設定画面](/images/ja/ops-settings.webp)
 
@@ -36,6 +36,10 @@ description: Inventory ToDo のサーバー設定。ゲーム内の /invtodo opc
 | `<world>/data/inventorytodo/settings.json` | `opconfig` で変えた値。`server.json` より優先され、ワールドと一緒に移動するので、**配布マップ** は設定ごと配れます |
 
 ワールドのファイルに書かれるのはゲーム内で変えた設定だけで、それ以外は `server.json` の値が使われます。
+
+::: warning どちらのファイルが優先されるか
+`/invtodo opconfig`（コマンドも設定画面も）は **必ず `<world>/data/inventorytodo/settings.json` に書き込み**、`server.json` には書きません。ワールドのファイルにある設定は、`config/inventorytodo/server.json` の同じ設定より **優先** されます。そのため、ゲーム内で変えた設定は、あとで `server.json` を編集しても変わりません。`opconfig <設定> default` も、mod の既定値をワールドのファイルに書き込みます。`server.json` の値に戻したいときは、サーバーを止めて、ワールドフォルダーの `settings.json` からその設定（またはファイルごと）を消してください。
+:::
 
 ## 設定の一覧
 

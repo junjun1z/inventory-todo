@@ -29,7 +29,9 @@ OP は全部だと長いので、`/invtodo help <グループ>` で 1 つのグ�
 | `oplist`（OP） | `oplist ...`, `opswitch` |
 | `opconfig`（OP） | `opconfig` |
 
-使えないグループは表示されません（たとえば mod のないサーバーでの `switch` と `sharelist`）。サーバーコンソールやコマンドブロックの `/invtodo help` は、OP のグループを使い方の全行つきで表示します。
+使えないグループは表示されません（たとえば mod のないサーバーでの `switch` と `sharelist`、OP でないプレイヤーには OP のグループ）。最後の行にはグループ名が並び、クリックすると `/invtodo help ` が入力されます。サーバーコンソールやコマンドブロックの `/invtodo help` は、OP のグループを使い方の全行つきで表示します。
+
+![/invtodo help oprows で opadd の行にマウスを乗せたところ：opadd の使い方と対象の書き方](/images/ja/ops-help.webp)
 
 ## プレイヤー用コマンド
 

@@ -67,14 +67,18 @@ public class OpsSelfTestMod {
     private int idx, wait, stepTicks, fails, menuTicks;
     private GuiContainer gui;
     private int bx, by, bz; // block the player stands on (feet)
+    /** "ops-menus": also screenshots of the right-click menus and the help */
+    private boolean menus;
+    private int[] hoverAt;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent e) {
         try {
             File flag = new File(InventoryTodo.configDir, "selftest.flag");
             if (!flag.exists()) return;
-            if (!new String(Files.readAllBytes(flag.toPath()), StandardCharsets.UTF_8).trim()
-                .equals("ops")) return;
+            String f = new String(Files.readAllBytes(flag.toPath()), StandardCharsets.UTF_8).trim();
+            if (!f.equals("ops") && !f.equals("ops-menus")) return;
+            menus = f.equals("ops-menus");
         } catch (Exception ex) {
             return;
         }
@@ -674,12 +678,208 @@ public class OpsSelfTestMod {
             mc().displayGuiScreen(null);
             return true;
         });
+        if (menus) {
+            // right-click menus (only allowed actions) and the grouped help, OP and player view
+            add("menus: rows", 40, () -> {
+                mc().displayGuiScreen(null);
+                for (ShareClient.SharedList l : new ArrayList<>(sc().lists()))
+                    cmd("invtodo oplist disband \"" + l.name + "\"");
+                cmd("invtodo opclear @a silent");
+                cmd("invtodo opadd @a item minecraft:gold_ingot 3 silent");
+                cmd("invtodo opadd @a text \"Defeat the boss\" silent");
+                sc().switchTo(null);
+                return true;
+            });
+            add("menus: own row", 10, () -> {
+                if (store().personal.size() < 2 && stepTicks < 100) return false;
+                if (row("My own note") == null) {
+                    store().personal.add(TodoEntry.note("My own note"));
+                    store().savePersonal();
+                }
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                return openInventory();
+            });
+            add("menus: locked row menu", 10, () -> {
+                if (stepTicks < 5) return false;
+                List<String> a = Rules.rowMenu(store().entries.get(0), true, false, false, true);
+                check("locked OP row: no edit, tick, delete", !a.contains("EDIT") && !a.contains("TOGGLE_DONE") && !a.contains("DELETE"), a);
+                panelMenu("rowMenu", 0);
+                return true;
+            });
+            add("menus: locked row screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                shot("ops17_menu_locked");
+                closeMenu();
+                cmd("invtodo oplist createfor @a Quest-");
+                return true;
+            });
+            add("menus: oplist", 10, () -> {
+                ShareClient.SharedList l = sc().active();
+                if ((l == null || !l.managed) && stepTicks < 100) return false;
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                return openInventory();
+            });
+            add("menus: oplist members (OP)", 10, () -> {
+                if (stepTicks < 5) return false;
+                panelMenu("membersMenu", -1);
+                return true;
+            });
+            add("menus: oplist OP screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                shot("ops17_members_oplist_op");
+                closeMenu();
+                setOp(false);
+                panelMenu("membersMenu", -1);
+                return true;
+            });
+            add("menus: oplist player screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                shot("ops17_members_oplist_player");
+                closeMenu();
+                setOp(true);
+                mc().displayGuiScreen(null);
+                Commands.run("sharelist create Base");
+                return true;
+            });
+            add("menus: sharelist", 10, () -> {
+                ShareClient.SharedList l = sc().active();
+                if ((l == null || l.managed) && stepTicks < 100) return false;
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                return openInventory();
+            });
+            add("menus: sharelist members", 10, () -> {
+                if (stepTicks < 5) return false;
+                panelMenu("membersMenu", -1);
+                return true;
+            });
+            add("menus: sharelist screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                shot("ops17_members_sharelist_owner");
+                closeMenu();
+                mc().displayGuiScreen(null);
+                return true;
+            });
+            add("help: player", 10, () -> {
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                setOp(false);
+                Commands.run("help");
+                mc().displayGuiScreen(new net.minecraft.client.gui.GuiChat());
+                return true;
+            });
+            add("help: player screenshot", 10, () -> {
+                if (stepTicks < 10) return false;
+                String all = chatText();
+                check("help (player): no OP groups", !all.contains("opadd") && all.contains("/invtodo add"), null);
+                shot("ops17_help_player");
+                mc().displayGuiScreen(null);
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                setOp(true);
+                Commands.run("help");
+                mc().displayGuiScreen(new net.minecraft.client.gui.GuiChat());
+                return true;
+            });
+            add("help: OP screenshot", 10, () -> {
+                if (stepTicks < 10) return false;
+                String all = chatText();
+                check("help (OP): OP groups", all.contains("/invtodo opadd") && all.contains("/invtodo opconfig"), null);
+                shot("ops17_help_op");
+                mc().displayGuiScreen(null);
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                Commands.run("help oprows");
+                mc().displayGuiScreen(new net.minecraft.client.gui.GuiChat());
+                return true;
+            });
+            add("help: hover", 10, () -> {
+                if (stepTicks < 10) return false;
+                hoverAt = findSuggest("/invtodo opadd");
+                if (hoverAt == null && stepTicks < 40) return false;
+                check("help line with a click suggestion found", hoverAt != null, null);
+                if (hoverAt != null) org.lwjgl.input.Mouse.setCursorPosition(hoverAt[0], hoverAt[1]);
+                return true;
+            });
+            add("help: hover screenshot", 10, () -> {
+                if (stepTicks < 6) return false;
+                if (hoverAt == null) return true;
+                org.lwjgl.input.Mouse.setCursorPosition(hoverAt[0], hoverAt[1]);
+                shot("ops17_help_hover");
+                Method m = ReflectionHelper.findMethod(net.minecraft.client.gui.GuiScreen.class, mc().currentScreen,
+                    new String[] { "func_73864_a", "mouseClicked" }, int.class, int.class, int.class);
+                m.invoke(mc().currentScreen, 0, 0, 0);
+                return true;
+            });
+            add("help: click suggests", 10, () -> {
+                if (hoverAt == null) return true;
+                String in = "";
+                if (mc().currentScreen instanceof net.minecraft.client.gui.GuiChat) {
+                    net.minecraft.client.gui.GuiTextField f = ReflectionHelper.getPrivateValue(net.minecraft.client.gui.GuiChat.class,
+                        (net.minecraft.client.gui.GuiChat) mc().currentScreen, "inputField", "field_146415_a");
+                    in = f.getText();
+                }
+                if (in.isEmpty() && stepTicks < 20) return false;
+                check("help click puts the command into the chat field", in.startsWith("/invtodo opadd"), in);
+                shot("ops17_help_clicked");
+                mc().displayGuiScreen(null);
+                mc().ingameGUI.getChatGUI().clearChatMessages();
+                return true;
+            });
+        }
         add("cleanup", 40, () -> {
             for (ShareClient.SharedList l : new ArrayList<>(sc().lists()))
                 cmd("invtodo oplist disband \"" + l.name + "\"");
             cmd("invtodo opclear @a silent");
             return true;
         });
+    }
+
+    private void panelMenu(String name, int entry) throws Exception {
+        java.lang.reflect.Field fx = TodoPanel.class.getDeclaredField("px"), fy = TodoPanel.class.getDeclaredField("py");
+        fx.setAccessible(true);
+        fy.setAccessible(true);
+        int x = fx.getInt(TodoPanel.INSTANCE) + 40, y = fy.getInt(TodoPanel.INSTANCE) + 30;
+        if (entry >= 0) {
+            Method m = TodoPanel.class.getDeclaredMethod(name, int.class, int.class, int.class);
+            m.setAccessible(true);
+            m.invoke(TodoPanel.INSTANCE, entry, x + 20, y);
+        } else {
+            Method m = TodoPanel.class.getDeclaredMethod(name, int.class, int.class);
+            m.setAccessible(true);
+            m.invoke(TodoPanel.INSTANCE, x, y);
+        }
+    }
+
+    private void closeMenu() throws Exception {
+        java.lang.reflect.Field f = TodoPanel.class.getDeclaredField("menu");
+        f.setAccessible(true);
+        f.set(TodoPanel.INSTANCE, null);
+    }
+
+    private void setOp(boolean op) throws Exception {
+        java.lang.reflect.Field f = ShareClient.class.getDeclaredField("op");
+        f.setAccessible(true);
+        f.setBoolean(sc(), op);
+    }
+
+    private String chatText() throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (ChatLine l : chatLines()) {
+            Method m = ReflectionHelper.findMethod(ChatLine.class, l, new String[] { "func_151461_a", "getChatComponent" });
+            b.append(((IChatComponent) m.invoke(l)).getUnformattedText()).append('\n');
+        }
+        return b.toString();
+    }
+
+    /** Raw mouse position (LWJGL, y from the bottom) of chat text that suggests a command starting with prefix */
+    private int[] findSuggest(String prefix) {
+        GuiNewChat chat = mc().ingameGUI.getChatGUI();
+        for (int y = 2; y < mc().displayHeight; y += 4) {
+            for (int x = 2; x < Math.min(900, mc().displayWidth); x += 4) {
+                IChatComponent c = chat.func_146236_a(x, y);
+                if (c == null) continue;
+                ClickEvent ev = c.getChatStyle().getChatClickEvent();
+                if (ev != null && ev.getAction() == ClickEvent.Action.SUGGEST_COMMAND && ev.getValue().startsWith(prefix)) return new int[] { x, y };
+            }
+        }
+        return null;
     }
 
     private static void deleteDir(File f) {
@@ -693,7 +893,8 @@ public class OpsSelfTestMod {
         try {
             File out = new File(mc().mcDataDir, "selftest_result.txt");
             try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(out.toPath(), StandardCharsets.UTF_8))) {
-                w.println(fails == 0 ? "ALL PASSED (ops)" : ("FAILED: " + fails + " (ops)"));
+                String mode = menus ? "ops-menus" : "ops";
+                w.println(fails == 0 ? "ALL PASSED (" + mode + ")" : ("FAILED: " + fails + " (" + mode + ")"));
                 for (String s : log) w.println(s);
             }
             store().showPersonal();

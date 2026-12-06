@@ -321,6 +321,7 @@ public final class OpsSelfTest {
             if (!openInventory()) return false;
             store().personal.add(TodoEntry.note(L("My own note")));
             store().savePersonal();
+            if (shots) dev.clearOverlays();
             return true;
         });
         add("screenshot: locked rows (2)", 10, () -> {
@@ -470,6 +471,14 @@ public final class OpsSelfTest {
             if ((!has || row(L("Bring torches")) == null) && stepTicks < 100) return false;
             check("oplistfor target -> the player's list of that prefix", has, rows());
             check("player target -> always the personal list", row(L("Bring torches")) != null, null);
+            if (shots) dev.clearOverlays();
+            return true;
+        });
+        add("createfor: screenshot", 10, () -> {
+            if (!openInventory()) return false;
+            if (stepTicks < 5) return false;
+            if (shots) dev.screenshot("ops_createfor");
+            dev.closeScreen();
             Commands.run("sharelist create Base");
             return true;
         });
@@ -484,6 +493,7 @@ public final class OpsSelfTest {
             return true;
         });
         add("tabs: screenshot", 10, () -> {
+            if (shots && stepTicks == 0) dev.clearOverlays();
             if (!openInventory()) return false;
             if (stepTicks < 5) return false;
             dev.screenshot("ops_tabs");
@@ -840,6 +850,7 @@ public final class OpsSelfTest {
             });
             add("shots: open chest", 30, () -> {
                 Core.settings().countOpenContainer = false; // goals stay open in the picture
+                dev.clearOverlays();
                 use();
                 return true;
             });
@@ -851,6 +862,7 @@ public final class OpsSelfTest {
                 return true;
             });
             add("shots: open command block", 30, () -> {
+                dev.clearOverlays();
                 use();
                 return true;
             });
@@ -868,6 +880,7 @@ public final class OpsSelfTest {
                 return true;
             });
             add("shots: open inventory", 10, () -> {
+                if (stepTicks == 0) dev.clearOverlays();
                 return openInventory();
             });
             add("shots: quest screenshot", 10, () -> {
@@ -879,11 +892,203 @@ public final class OpsSelfTest {
                 return true;
             });
         }
+        if (shots) {
+            // right-click menus (only allowed actions) and the grouped help, OP and player view
+            add("menus: rows", 40, () -> {
+                for (ShareClient.SharedList l : sc().lists()) srv("invtodo oplist disband \"" + l.name + "\"");
+                srv("invtodo opclear @a silent");
+                srv("invtodo opadd @a item minecraft:gold_ingot 3 silent");
+                srv("invtodo opadd @a text \"" + L("Defeat the boss") + "\" silent");
+                sc().switchTo(null);
+                return true;
+            });
+            add("menus: own row", 10, () -> {
+                if (store().personal.size() < 2 && stepTicks < 100) return false;
+                if (row(L("My own note")) == null) {
+                    store().personal.add(TodoEntry.note(L("My own note")));
+                    store().savePersonal();
+                    dev.clearOverlays();
+                }
+                return openInventory();
+            });
+            add("menus: locked row menu", 10, () -> {
+                if (!openInventory() || stepTicks < 5) return false;
+                List<String> a = Rules.rowMenu(store().entries.get(0), true, false, false, true);
+                check("locked OP row menu: no edit, tick, delete or move", !a.contains("EDIT") && !a.contains("TOGGLE_DONE") && !a.contains("DELETE") && !a
+                    .contains("SET_CURRENT"), a);
+                rowMenuAt(0);
+                dev.parkMouse();
+                return true;
+            });
+            add("menus: locked row screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                dev.screenshot("ops_menu_locked");
+                closeMenu();
+                rowMenuAt(store().entries.size() - 1);
+                return true;
+            });
+            add("menus: own row screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                List<String> a = Rules.rowMenu(store().entries.get(store().entries.size() - 1), false, true, false, true);
+                check("own row menu: edit, tick and delete", a.contains("EDIT") && a.contains("TOGGLE_DONE") && a.contains("DELETE"), a);
+                dev.screenshot("ops_menu_own");
+                closeMenu();
+                dev.closeScreen();
+                srv("invtodo oplist createfor @a Quest-");
+                return true;
+            });
+            add("menus: oplist", 10, () -> {
+                ShareClient.SharedList l = sc().active();
+                if ((l == null || !l.managed) && stepTicks < 100) return false;
+                dev.clearOverlays();
+                return openInventory();
+            });
+            add("menus: oplist members (OP)", 10, () -> {
+                if (!openInventory() || stepTicks < 5) return false;
+                List<String> a = Rules.membersMenu(true, true, false, false);
+                check("oplist members menu (OP): add, kick, rename, leave, disband", a.equals(java.util.Arrays.asList("add", "kick", "rename", "leave",
+                    "disband")), a);
+                membersMenuAt();
+                dev.parkMouse();
+                return true;
+            });
+            add("menus: oplist OP screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                dev.screenshot("ops_members_oplist_op");
+                closeMenu();
+                setOp(false);
+                membersMenuAt();
+                return true;
+            });
+            add("menus: oplist player screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                check("oplist members menu (player): info line only", Rules.membersMenu(true, false, false, false)
+                    .equals(java.util.Collections.singletonList("info")), null);
+                dev.screenshot("ops_members_oplist_player");
+                closeMenu();
+                setOp(true);
+                dev.closeScreen();
+                Commands.run("sharelist create Base");
+                return true;
+            });
+            add("menus: sharelist", 10, () -> {
+                ShareClient.SharedList l = sc().active();
+                if ((l == null || l.managed) && stepTicks < 100) return false;
+                dev.clearOverlays();
+                return openInventory();
+            });
+            add("menus: sharelist members", 10, () -> {
+                if (!openInventory() || stepTicks < 5) return false;
+                check("sharelist members menu (not owner, not OP): invite, leave", Rules.membersMenu(false, false, false, false)
+                    .equals(java.util.Arrays.asList("invite", "leave")), null);
+                membersMenuAt();
+                dev.parkMouse();
+                return true;
+            });
+            add("menus: sharelist screenshot", 10, () -> {
+                if (stepTicks < 3) return false;
+                dev.screenshot("ops_members_sharelist_owner");
+                closeMenu();
+                dev.closeScreen();
+                return true;
+            });
+            add("help: player", 10, () -> {
+                dev.clearOverlays();
+                setOp(false);
+                Commands.run("help");
+                dev.openChat();
+                return true;
+            });
+            add("help: player screenshot", 10, () -> {
+                if (stepTicks < 10) return false;
+                dev.parkMouse();
+                if (stepTicks < 14) return false;
+                String all = String.join("\n", dev.chatLines());
+                check("help (player): no OP groups", !all.contains("opadd") && all.contains("/invtodo add"), null);
+                dev.screenshot("ops_help_player");
+                dev.closeScreen();
+                dev.clearOverlays();
+                setOp(true);
+                Commands.run("help");
+                dev.openChat();
+                return true;
+            });
+            add("help: OP screenshot", 10, () -> {
+                if (stepTicks < 10) return false;
+                dev.parkMouse();
+                if (stepTicks < 14) return false;
+                String all = String.join("\n", dev.chatLines());
+                check("help (OP): OP groups", all.contains("/invtodo opadd") && all.contains("/invtodo opconfig"), null);
+                dev.screenshot("ops_help_op");
+                dev.closeScreen();
+                dev.clearOverlays();
+                Commands.run("help oprows");
+                dev.openChat();
+                return true;
+            });
+            add("help: group hover", 10, () -> {
+                if (stepTicks < 10) return false;
+                int[] p = dev.findChatSuggest("/invtodo opadd");
+                if (p == null) {
+                    if (stepTicks < 40) return false;
+                    check("help line with a click suggestion found", false, dev.chatLines());
+                    return true;
+                }
+                hoverAt = p;
+                dev.moveMouse(p[0] + 4, p[1]);
+                return true;
+            });
+            add("help: hover screenshot", 10, () -> {
+                if (stepTicks < 6) return false;
+                if (hoverAt != null) {
+                    dev.moveMouse(hoverAt[0] + 4, hoverAt[1]);
+                    dev.screenshot("ops_help_hover");
+                    check("help line click", dev.chatClick(hoverAt[0] + 4, hoverAt[1]), null);
+                }
+                return true;
+            });
+            add("help: click suggests", 10, () -> {
+                if (hoverAt == null) return true;
+                String in = dev.chatInput();
+                if ((in == null || in.isEmpty()) && stepTicks < 20) return false;
+                check("help click puts the command into the chat field", in != null && in.startsWith("/invtodo opadd"), in);
+                dev.parkMouse();
+                dev.screenshot("ops_help_clicked");
+                dev.closeScreen();
+                dev.clearOverlays();
+                return true;
+            });
+        }
         add("cleanup", 40, () -> {
             for (ShareClient.SharedList l : sc().lists()) srv("invtodo oplist disband \"" + l.name + "\"");
             srv("invtodo opclear @a silent");
             return true;
         });
+    }
+
+    private int[] hoverAt;
+
+    private void rowMenuAt(int entry) throws Exception {
+        Method m = TodoPanel.class.getDeclaredMethod("openMenu", int.class, int.class, int.class);
+        m.setAccessible(true);
+        m.invoke(TodoPanel.INSTANCE, entry, (Integer) pf("px") + 60, (Integer) pf("py") + 30 + entry * 18);
+    }
+
+    private void membersMenuAt() throws Exception {
+        Method m = TodoPanel.class.getDeclaredMethod("membersMenu", int.class, int.class);
+        m.setAccessible(true);
+        m.invoke(TodoPanel.INSTANCE, (Integer) pf("px") + 40, (Integer) pf("py") + 30);
+    }
+
+    private void closeMenu() throws Exception {
+        field(TodoPanel.class, "menu").set(TodoPanel.INSTANCE, null);
+    }
+
+    /** Client-side OP flag (what the server reported): menus and help as a player sees them */
+    private void setOp(boolean op) throws Exception {
+        Field f = ShareClient.class.getDeclaredField("op");
+        f.setAccessible(true);
+        f.setBoolean(sc(), op);
     }
 
     private int countText(String text) {
