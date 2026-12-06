@@ -51,6 +51,12 @@ features:
 
 ![Inventory ToDo の動作：アイテム目標の追加、ホイールで目標数を変更、プレイ中は HUD でカウント、達成した行にチェック](/images/hero.gif)
 
+## 動画
+
+<iframe style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px;" src="https://www.youtube-nocookie.com/embed/wbStnT5S_GQ" title="Inventory ToDo: A To-Do List Next to Your Inventory | Minecraft Mod Showcase" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+[YouTube で見る](https://youtu.be/wbStnT5S_GQ) · [junjun Lab チャンネルのほかの動画](https://www.youtube.com/@junjun_lab)
+
 ## どこから読むか
 
 | やりたいこと | 読むページ |

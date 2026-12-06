@@ -14,6 +14,8 @@ A to-do list right next to your inventory — notes and item goals that count up
 
 <p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off" width="800"></p>
 
+**Video:** [Watch the intro on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
+
 ## Features
 
 - **Notes and item goals in one list** — write anything, or add an item and set how many you need.

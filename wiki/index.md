@@ -51,6 +51,12 @@ features:
 
 ![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](/images/hero.gif)
 
+## Video
+
+<iframe style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px;" src="https://www.youtube-nocookie.com/embed/wbStnT5S_GQ" title="Inventory ToDo: A To-Do List Next to Your Inventory | Minecraft Mod Showcase" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+[Watch on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
+
 ## Where to start
 
 | I want to... | Read this |

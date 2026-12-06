@@ -14,6 +14,8 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo の動作：アイテム目標の追加、ホイールで目標数を変更、プレイ中は HUD でカウント、達成した行にチェック" width="800"></p>
 
+**動画:** [紹介動画を YouTube で見る](https://youtu.be/wbStnT5S_GQ) · [junjun Lab チャンネルのほかの動画](https://www.youtube.com/@junjun_lab)
+
 ## できること
 
 - **メモとアイテム目標を 1 つのリストに** — 何でも書けるメモと、「鉄インゴット 64 個」のようなアイテム目標を並べて管理できます。

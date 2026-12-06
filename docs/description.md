@@ -7,6 +7,8 @@
 
 ![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif)
 
+**Video:** [Watch the intro on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
+
 ## Features
 
 - **Notes and item goals in one list** — click "+ Note" to write anything, or add an item and set how many you need.
