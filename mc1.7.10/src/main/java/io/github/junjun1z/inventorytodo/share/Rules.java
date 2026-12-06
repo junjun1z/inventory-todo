@@ -1,5 +1,8 @@
 package io.github.junjun1z.inventorytodo.share;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import io.github.junjun1z.inventorytodo.TodoEntry;
 import io.github.junjun1z.inventorytodo.core.Core;
 
@@ -86,6 +89,67 @@ public final class Rules {
     public static boolean autoRemoveDone() {
         ShareServer.Config c = cfg();
         return c != null && c.autoRemoveDoneOpRows;
+    }
+
+    /**
+     * Right-click menu of a row: only the actions the player may use (names of the panel's actions, in menu order).
+     * Actions the server settings forbid are left out instead of being refused after a click.
+     */
+    public static List<String> rowMenu(TodoEntry e, boolean first, boolean last, boolean recipeViewer,
+        boolean sharing) {
+        List<String> a = new ArrayList<>();
+        if (e.item != null) {
+            if (canAdd()) a.add("INGREDIENTS");
+            if (recipeViewer) {
+                a.add("RECIPES");
+                a.add("USAGES");
+            }
+            if (canEdit(e)) a.add("SET_CURRENT");
+        }
+        if (canTick(e)) a.add("TOGGLE_DONE");
+        if (canEdit(e)) a.add("EDIT");
+        if (canReorder()) {
+            if (!first) a.add("MOVE_UP");
+            if (!last) a.add("MOVE_DOWN");
+        }
+        if (canSend()) a.add("SEND_ROW");
+        a.add("COPY_ROW");
+        if (sharing) a.add("ADD_SHARED_ROW");
+        if (canDelete(e)) a.add("DELETE");
+        return a;
+    }
+
+    /**
+     * Members menu of the list shown: only what the player may do. Shared lists: everyone invites and leaves; the
+     * owner and OPs also remove members, rename, transfer and disband. Oplists: OPs add, remove, rename, leave (if a
+     * member) and disband; other members only get an info line ("info").
+     *
+     * @param viewer an OP looking at an oplist without being a member
+     */
+    public static List<String> membersMenu(boolean managed, boolean op, boolean owner, boolean viewer) {
+        List<String> a = new ArrayList<>();
+        if (managed) {
+            if (!op) {
+                a.add("info");
+                return a;
+            }
+            a.add("add");
+            a.add("kick");
+            a.add("rename");
+            if (!viewer) a.add("leave");
+            a.add("disband");
+            return a;
+        }
+        boolean manage = owner || op;
+        a.add("invite");
+        if (manage) a.add("kick");
+        a.add("leave");
+        if (manage) {
+            a.add("rename");
+            a.add("owner");
+            a.add("disband");
+        }
+        return a;
     }
 
     public static int maxChestRows() {

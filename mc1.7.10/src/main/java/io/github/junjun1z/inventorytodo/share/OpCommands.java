@@ -259,32 +259,40 @@ public final class OpCommands {
             case "opconfig":
                 return config(c);
             case "help":
-                help(c.out);
+                help(c.out, c.has() ? c.next("") : null);
                 return 1;
             default:
                 throw new Fail("inventorytodo.op.err.client_command", "/invtodo " + sub);
         }
     }
 
-    private static void help(Out out) {
+    /**
+     * Server help (console, command blocks, players without the mod): the OP groups, or one with help <group>; no
+     * hover, so full usage
+     */
+    private static void help(Out out, String group) {
+        List<Help.Cat> cats = Help.visible(true, true, true);
+        List<Help.Cat> op = new ArrayList<>();
+        for (Help.Cat c : cats) if (c.op) op.add(c);
+        List<Help.Cat> show = group == null ? op : Help.select(op, group);
+        if (show.isEmpty()) throw new Fail("inventorytodo.help.unknown", group, String.join(", ", Help.ids(op)));
         out.line("e", "inventorytodo.op.help.title");
-        String[][] lines = { { "opadd <target> item <id> [count] [once] [silent]", "add_item" },
-            { "opadd <target> text \"<text>\" [once] [silent]", "add_text" },
-            { "opadd <target> chest <x> <y> <z> [in <dimension>] [once] [silent]", "add_chest" },
-            { "opremove <target> item|text|chest ... [count] [silent]", "remove" },
-            { "opclear <target> [done] [silent]", "clear" },
-            { "opdone|opundone <target> item|text ... [silent]", "done" },
-            { "opcheck <target> item <id> [count] [done] | text \"<text>\" [done]", "check" },
-            { "opview <target>", "view" },
-            { "opswitch <players> personal|sharelist <name>|oplist <name>|oplistfor <prefix> [silent]", "switch" },
-            { "oplist create|createfor|add|kick|rename|disband|list|members ...", "share" },
-            { "opconfig [<setting> <value>]", "config" } };
-        for (String[] l : lines) out.line(
-            "b",
-            "inventorytodo.op.help.line",
-            "/invtodo " + l[0],
-            ServerLang.nested("inventorytodo.op.help." + l[1]));
+        for (Help.Cat c : show) {
+            out.line("6", c.key);
+            // no hover text here: every usage line, with its description
+            for (Help.Cmd cmd : c.cmds) {
+                boolean first = true;
+                for (Help.Usage u : cmd.usage) {
+                    String key = u.key != null ? u.key : first ? cmd.key : null;
+                    if (key != null)
+                        out.line("b", "inventorytodo.op.help.line", "/invtodo " + u.syntax, ServerLang.nested(key));
+                    else out.line("b", "inventorytodo.op.raw", "/invtodo " + u.syntax);
+                    first = false;
+                }
+            }
+        }
         out.line("8", "inventorytodo.op.help.target");
+        if (group == null) out.line("8", "inventorytodo.help.groups", String.join(", ", Help.ids(op)));
     }
 
     // ------------------------------------------------------------------ targets

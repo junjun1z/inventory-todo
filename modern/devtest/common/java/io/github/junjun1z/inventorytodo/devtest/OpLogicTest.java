@@ -329,6 +329,19 @@ final class OpLogicTest {
         check("selector: partial success, failures reported", n == 3 && g.replies.size() == 4 && g.replies.get(0)
             .startsWith("ERR"), g.replies);
 
+        // ---- server help (console): OP groups with headers, one group, unknown group
+        g.replies.clear();
+        OpCommands.run(s, "console", "help");
+        String all = String.join(" | ", g.replies);
+        check("server help: OP groups with headers", all.contains("OP: rows") && all.contains("OP: list management") && all.contains("OP: settings")
+            && all.contains("/invtodo opundone") && all.contains("/invtodo oplist createfor") && !all.contains("My list"), all);
+        g.replies.clear();
+        check("server help oplist: one group", OpCommands.run(s, "console", "help oplist") == 1 && String.join(" | ", g.replies).contains(
+            "OP: list management") && !String.join(" | ", g.replies).contains("OP: rows"), g.replies);
+        g.replies.clear();
+        check("server help: unknown group", OpCommands.run(s, "console", "help list") == 0 && String.join(" | ", g.replies).contains(
+            "Unknown help group"), g.replies);
+
         // ---- opremove / opdone on the personal list
         h.inbox.clear();
         n = OpCommands.run(s, "console", "opremove Alex item minecraft:diamond 1");

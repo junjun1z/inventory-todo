@@ -98,6 +98,18 @@ public final class Mc {
             .printChatMessage(c);
     }
 
+    /** Shows a local chat line that puts {@code suggest} into the chat field when clicked; hover may be null */
+    public void chatSuggest(String text, String suggest, String hover) {
+        if (mc().ingameGUI == null) return;
+        IChatComponent c = new ChatComponentText(text);
+        c.getChatStyle()
+            .setChatClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, suggest));
+        if (hover != null) c.getChatStyle()
+            .setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ChatComponentText(hover)));
+        mc().ingameGUI.getChatGUI()
+            .printChatMessage(c);
+    }
+
     /** Sends a sharing message to the server mod; false if the server does not have it (or no connection) */
     public boolean sendToServer(String json) {
         return serverSender != null && mc().thePlayer != null && serverSender.test(json);

@@ -21,6 +21,7 @@ import io.github.junjun1z.inventorytodo.core.TodoEntry;
 import io.github.junjun1z.inventorytodo.share.ChatShare;
 import io.github.junjun1z.inventorytodo.share.Commands;
 import io.github.junjun1z.inventorytodo.share.Proto;
+import io.github.junjun1z.inventorytodo.share.Rules;
 import io.github.junjun1z.inventorytodo.share.ShareClient;
 import io.github.junjun1z.inventorytodo.share.ShareServer;
 
@@ -540,6 +541,7 @@ public final class ShareLogicTest {
                     chat.add((String) args[0]);
                     return null;
                 case "chatButtons":
+                case "chatSuggest":
                     chat.add((String) args[0]);
                     return null;
                 case "serialize":
@@ -583,6 +585,93 @@ public final class ShareLogicTest {
                 }
             }
         });
+    }
+
+    /** Server settings as the client gets them (op = the server says I am an OP) */
+    private static void clientCfg(ShareClient sc, boolean op, String... kv) {
+        JsonObject c = new JsonObject();
+        c.addProperty("op", op);
+        for (int i = 0; i + 1 < kv.length; i += 2) c.addProperty(kv[i], Boolean.parseBoolean(kv[i + 1]));
+        JsonObject m = Proto.msg("cfg");
+        m.add("cfg", c);
+        sc.onServerMessage(m.toString());
+    }
+
+    private static List<String> helpRun(ShareClient sc, String args) {
+        sc.devChat.clear();
+        Commands.run(args);
+        return new ArrayList<>(sc.devChat);
+    }
+
+    private static boolean has(List<String> lines, String part) {
+        for (String s : lines) if (s.contains(part)) return true;
+        return false;
+    }
+
+    /** Grouped help (OP / non-OP, one group) and which menu actions are shown */
+    private void helpAndMenus(ShareClient sc, ShareClient.SharedList l) {
+        String cat = "inventorytodo.help.cat.";
+        clientCfg(sc, false);
+        List<String> h = helpRun(sc, "help");
+        check("help: player groups with headers", has(h, cat + "list") && has(h, cat + "switch") && has(h, cat + "sharelist") && has(h, cat + "other"),
+            h);
+        check("help: no OP groups for players", !has(h, cat + "op") && !has(h, "opadd"), h);
+        check("help: hidden alias share not listed", !has(h, "/invtodo share "), h);
+        check("help: one line per command", has(h, "/invtodo add item|text|chest") && !has(h, "/invtodo add text"), h);
+        check("help: hint for one group", has(h, "inventorytodo.help.groups list, switch, sharelist, other") && !has(h, "op,"), h.get(h.size() - 1));
+        List<String> one = helpRun(sc, "help sharelist");
+        check("help sharelist: only that group", has(one, cat + "sharelist") && !has(one, cat + "list") && !has(one, cat + "other") && !has(one,
+            "inventorytodo.help.groups"), one);
+        check("help op: unknown for players", has(helpRun(sc, "help op"), "inventorytodo.help.unknown"), null);
+        check("help: completion of groups (player)", Commands.complete("help ").values.equals(java.util.Arrays.asList("list", "switch", "sharelist",
+            "other")), Commands.complete("help ").values);
+        clientCfg(sc, true);
+        h = helpRun(sc, "help");
+        check("help: OP groups for OPs", has(h, cat + "oprows") && has(h, cat + "oplist") && has(h, cat + "opconfig") && has(h, "/invtodo opundone")
+            && has(h, "/invtodo oplist createfor") && has(h, "/invtodo opconfig"), h);
+        check("help: OP hint lists op groups", has(h, "sharelist, other, op, oprows, oplist, opconfig"), h.get(h.size() - 1));
+        List<String> op = helpRun(sc, "help op");
+        check("help op: only the OP groups", has(op, cat + "oprows") && has(op, cat + "opconfig") && !has(op, cat + "list") && !has(op, cat + "other"),
+            op);
+        List<String> rows = helpRun(sc, "help oprows");
+        check("help oprows: one OP group", has(rows, cat + "oprows") && !has(rows, cat + "oplist"), rows);
+        check("help: unknown group", has(helpRun(sc, "help nope"), "inventorytodo.help.unknown nope"), null);
+        check("help: completion of groups (OP)", Commands.complete("help ").values.contains("op") && Commands.complete("help o").values.contains(
+            "oplist"), Commands.complete("help ").values);
+
+        // members menu: never what the player can't do
+        java.util.function.Function<List<String>, String> s = List::toString;
+        check("menu: oplist, not OP -> info only", s.apply(Rules.membersMenu(true, false, false, false)).equals("[info]"), null);
+        check("menu: oplist, OP member", s.apply(Rules.membersMenu(true, true, false, false)).equals("[add, kick, rename, leave, disband]"), null);
+        check("menu: oplist, OP viewer can't leave", !Rules.membersMenu(true, true, false, true).contains("leave"), null);
+        check("menu: sharelist, member", s.apply(Rules.membersMenu(false, false, false, false)).equals("[invite, leave]"), null);
+        check("menu: sharelist, owner", s.apply(Rules.membersMenu(false, false, true, false)).equals("[invite, kick, leave, rename, owner, disband]"),
+            null);
+        check("menu: sharelist, OP not owner", Rules.membersMenu(false, true, false, false).equals(Rules.membersMenu(false, false, true, false)), null);
+
+        // row menu: actions the settings forbid are left out (shared list shown)
+        Commands.run("switch sharelist " + l.name);
+        TodoEntry opRow = TodoEntry.note("quest");
+        opRow.op = true;
+        TodoEntry mine = TodoEntry.note("mine");
+        clientCfg(sc, false);
+        List<String> a = Rules.rowMenu(opRow, false, false, false, true);
+        check("row menu: locked OP row has no edit / tick / delete", !a.contains("EDIT") && !a.contains("TOGGLE_DONE") && !a.contains("DELETE") && a
+            .contains("COPY_ROW"), a);
+        a = Rules.rowMenu(mine, true, false, false, true);
+        check("row menu: own row has everything", a.contains("EDIT") && a.contains("TOGGLE_DONE") && a.contains("DELETE") && a.contains("MOVE_DOWN")
+            && !a.contains("MOVE_UP"), a);
+        clientCfg(sc, false, "playersCanDeleteOpRows", "true", "playersCanEditOpRows", "true", "opRowsManualDone", "true", "allowSendRows", "false");
+        a = Rules.rowMenu(opRow, false, false, false, true);
+        check("row menu: OP row follows the settings", a.contains("EDIT") && a.contains("TOGGLE_DONE") && a.contains("DELETE") && !a.contains(
+            "SEND_ROW"), a);
+        Commands.run("switch personal");
+        clientCfg(sc, false, "playersCanEdit", "false");
+        a = Rules.rowMenu(mine, false, false, false, true);
+        check("row menu: read-only personal list", !a.contains("EDIT") && !a.contains("DELETE") && !a.contains("MOVE_UP") && a.contains("TOGGLE_DONE"),
+            a);
+        clientCfg(sc, false);
+        Commands.run("switch sharelist " + l.name);
     }
 
     private void client() throws Exception {
@@ -688,6 +777,7 @@ public final class ShareLogicTest {
                 .devTitles());
         hs.hudSource = io.github.junjun1z.inventorytodo.core.Settings.HudSource.CURRENT;
         hs.hudPins.clear();
+        helpAndMenus(sc, l);
         Commands.run("share leave");
         check("commands: leave -> removed", sc.active() == null && sc.lists().isEmpty(), null);
     }

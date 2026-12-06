@@ -176,6 +176,11 @@ public interface Mc {
         chat(text);
     }
 
+    /** Shows a local chat line that puts {@code suggest} into the chat field when clicked; hover may be null */
+    default void chatSuggest(String text, String suggest, String hover) {
+        chat(text);
+    }
+
     /**
      * Sends a sharing message to the server mod.
      *

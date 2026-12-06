@@ -469,6 +469,19 @@ public class McImpl implements Mc {
     }
 
     @Override
+    public void chatSuggest(String text, String suggest, String hover) {
+        net.minecraft.util.IChatComponent c = new net.minecraft.util.ChatComponentText("");
+        {
+            String[] b = { text, suggest, hover };
+            net.minecraft.util.IChatComponent l = new net.minecraft.util.ChatComponentText(b[0]);
+            l.getChatStyle().setChatClickEvent(new net.minecraft.event.ClickEvent(net.minecraft.event.ClickEvent.Action.SUGGEST_COMMAND, b[1]));
+            if (b.length > 2 && b[2] != null) l.getChatStyle().setChatHoverEvent(new net.minecraft.event.HoverEvent(net.minecraft.event.HoverEvent.Action.SHOW_TEXT, new net.minecraft.util.ChatComponentText(b[2])));
+            c.appendSibling(l);
+        }
+        mc().ingameGUI.getChatGUI().printChatMessage(c);
+    }
+
+    @Override
     public boolean sendToServer(String json) {
         return serverSender != null && mc().thePlayer != null && serverSender.test(json);
     }

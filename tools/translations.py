@@ -210,7 +210,7 @@ def _load_extra(name):
 def merged(json_mode):
     keys = list(KEYS)
     tables = {lang: list(vals) for lang, vals in T.items()}
-    for name in ["translations_features"] + (["translations_modern"] if json_mode else []) + ["translations_share", "translations_hud", "translations_ops"]:
+    for name in ["translations_features"] + (["translations_modern"] if json_mode else []) + ["translations_share", "translations_hud", "translations_ops", "translations_help"]:
         extra = _load_extra(name)
         if extra is None:
             continue

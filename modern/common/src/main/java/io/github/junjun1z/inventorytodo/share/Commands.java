@@ -169,8 +169,10 @@ public final class Commands {
                 share(t);
                 return;
             case "help":
+                help(t.size() > 1 ? t.get(1) : null);
+                return;
             default:
-                help();
+                help(null);
         }
     }
 
@@ -319,7 +321,7 @@ public final class Commands {
                 list();
                 return;
             default:
-                help();
+                help("sharelist");
         }
     }
 
@@ -346,36 +348,49 @@ public final class Commands {
         say("§8" + tr("inventorytodo.share.cmd.owner_mark"));
     }
 
-    private static void help() {
-        boolean server = share().available();
-        say("§e" + tr("inventorytodo.share.cmd.help.title"));
-        line("help", "help");
-        line("add item <id> [count]", "!inventorytodo.cmd.help.add_item");
-        line("add text \"<text>\"", "!inventorytodo.cmd.help.add_text");
-        line("add chest", "!inventorytodo.cmd.help.add_chest");
-        line("remove item|text|chest ... [count]", "!inventorytodo.cmd.help.remove");
-        line("clear [done]", "!inventorytodo.cmd.help.clear");
-        line("show", "!inventorytodo.cmd.help.show");
-        if (server) {
-            line("sharelist create <name>", "create");
-            line("sharelist invite <player>", "invite");
-            line("sharelist accept / decline", "accept");
-            line("sharelist leave", "leave");
-            line("sharelist kick <player>", "kick");
-            line("sharelist disband", "disband");
-            line("sharelist owner <player>", "owner");
-            line("sharelist list", "list");
+    /** {@code /invtodo help [group]}: the groups this player can use, one line per command (hover = usage, click = suggest) */
+    private static void help(String group) {
+        ShareClient sc = share();
+        boolean server = sc.available();
+        List<Help.Cat> cats = Help.visible(sc.hasServerMod(), server, sc.isOp());
+        List<Help.Cat> show = cats;
+        if (group != null) {
+            show = Help.select(cats, group);
+            if (show.isEmpty()) {
+                String g = group.toLowerCase(Locale.ROOT);
+                if (!server && (g.equals("sharelist") || g.equals("share") || g.equals("switch"))) say("§c" + sc.unavailableReason());
+                else say("§c" + tr("inventorytodo.help.unknown", group, String.join(", ", Help.ids(cats))));
+                return;
+            }
         }
-        if (share().hasServerMod()) line("switch personal|sharelist <name>|oplist <name>|oplistfor <prefix>", "switch");
-        line("block <player>", "block");
-        line("unblock <player>", "unblock");
-        if (share().isOp()) say("§8" + tr("inventorytodo.cmd.help.op"));
-        if (!server) say("§8" + share().unavailableReason());
+        say("§e" + tr("inventorytodo.share.cmd.help.title"));
+        for (Help.Cat c : show) {
+            say("§6" + tr(c.key));
+            for (Help.Cmd cmd : c.cmds) helpLine(cmd, c.op);
+        }
+        if (group == null) {
+            sayLink("§8" + tr("inventorytodo.help.groups", String.join(", ", Help.ids(cats))), "/" + ROOT + " help ", null);
+            if (!server) say("§8" + sc.unavailableReason());
+        }
     }
 
-    private static void line(String syntax, String key) {
-        String k = key.startsWith("!") ? key.substring(1) : "inventorytodo.share.cmd.help." + key;
-        say("§b/" + ROOT + " " + syntax + "§7 - " + tr(k));
+    private static void helpLine(Help.Cmd cmd, boolean op) {
+        StringBuilder hover = new StringBuilder();
+        for (Help.Usage u : cmd.usage) {
+            if (hover.length() > 0) hover.append('\n');
+            hover.append("§b/").append(ROOT).append(' ').append(u.syntax);
+            if (u.key != null) hover.append("§7 - ").append(tr(u.key));
+        }
+        if (op && cmd.label.contains("<target>")) hover.append("\n§7").append(tr("inventorytodo.op.help.target"));
+        hover.append("\n§8").append(tr("inventorytodo.help.click"));
+        sayLink("§b/" + ROOT + " " + cmd.label + "§7 - " + tr(cmd.key), "/" + ROOT + " " + cmd.suggest, hover.toString());
+    }
+
+    /** A chat line that puts {@code suggest} into the chat field when clicked */
+    private static void sayLink(String text, String suggest, String hover) {
+        ShareClient.INSTANCE.devChat.add(text);
+        Core.mc()
+            .chatSuggest(text, suggest, hover);
     }
 
     // ------------------------------------------------------------------ player commands (list shown)
@@ -704,6 +719,10 @@ public final class Commands {
         }
         if ("clear".equals(a)) {
             if (before.size() == 1) out.add("done");
+            return out;
+        }
+        if ("help".equals(a)) {
+            if (before.size() == 1) out.addAll(Help.ids(Help.visible(sc.hasServerMod(), server, sc.isOp())));
             return out;
         }
         if ("switch".equals(a) && sc.hasServerMod()) {

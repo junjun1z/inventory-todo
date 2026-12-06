@@ -473,7 +473,7 @@ public final class TodoPanel {
             b.add(new Btn(HitType.SEL_ALL, px + 3, fy + 1, Math.min(pw / 2, textW(allLabel) + 10), allLabel, !store.entries.isEmpty()));
             row(b, fy + 14, new HitType[] { HitType.SEL_SEND, HitType.SEL_COPY },
                 new String[] { tr("inventorytodo.share.btn.send"), tr("inventorytodo.share.btn.copy") },
-                new boolean[] { n > 0 && n <= ChatShare.MAX_ROWS, n > 0 });
+                new boolean[] { n > 0 && n <= ChatShare.MAX_ROWS && Rules.canSend(), n > 0 });
             row(b, fy + 27, new HitType[] { HitType.SEL_SHARED, HitType.SEL_CANCEL },
                 new String[] { tr("inventorytodo.share.btn.to_shared"), tr("inventorytodo.share.btn.cancel") },
                 new boolean[] { n > 0 && share().available(), true });
@@ -488,7 +488,7 @@ public final class TodoPanel {
                 itemW = avail - noteW;
             }
             int x = px + ADD_TEXT_X;
-            boolean can = !noRowsView();
+            boolean can = !noRowsView() && Rules.canAdd();
             b.add(new Btn(HitType.BTN_ADD_TEXT, x, fy + 1, noteW, note, can));
             x += noteW + 3;
             b.add(new Btn(HitType.BTN_ADD_ITEM, x, fy + 1, itemW, item, can));
@@ -1171,23 +1171,10 @@ public final class TodoPanel {
 
     private void openMenu(int entry, int mx, int my) {
         TodoEntry e = store.entries.get(entry);
+        // only what the server settings allow (no refused clicks)
         List<Action> a = new ArrayList<>();
-        if (e.item != null) {
-            a.add(Action.INGREDIENTS);
-            if (RecipeViewer.any()) {
-                a.add(Action.RECIPES);
-                a.add(Action.USAGES);
-            }
-            a.add(Action.SET_CURRENT);
-        }
-        a.add(Action.TOGGLE_DONE);
-        a.add(Action.EDIT);
-        if (entry > 0) a.add(Action.MOVE_UP);
-        if (entry < store.entries.size() - 1) a.add(Action.MOVE_DOWN);
-        a.add(Action.SEND_ROW);
-        a.add(Action.COPY_ROW);
-        if (share().available()) a.add(Action.ADD_SHARED_ROW);
-        a.add(Action.DELETE);
+        for (String n : Rules.rowMenu(e, entry == 0, entry == store.entries.size() - 1, RecipeViewer.any(), share().available()))
+            a.add(Action.valueOf(n));
         List<MenuItem> items = new ArrayList<>();
         for (Action ac : a) {
             items.add(new MenuItem(tr(ac.key), () -> {
@@ -1358,7 +1345,7 @@ public final class TodoPanel {
     private void shareMenu(int mx, int my) {
         List<MenuItem> items = new ArrayList<>();
         items.add(new MenuItem(tr("inventorytodo.share.menu.select"), this::startSelecting));
-        items.add(new MenuItem(tr("inventorytodo.share.menu.import"), this::importClipboard));
+        if (Rules.canAddPersonal()) items.add(new MenuItem(tr("inventorytodo.share.menu.import"), this::importClipboard));
         items.add(new MenuItem(tr("inventorytodo.share.menu.lists"), () -> listMenu(mx, my)));
         showMenu(items, mx, my);
     }
@@ -1505,48 +1492,51 @@ public final class TodoPanel {
         ShareClient sc = share();
         ShareClient.SharedList l = sc.active();
         if (l == null) return;
-        boolean op = sc.isOp();
         List<MenuItem> items = new ArrayList<>();
-        MenuItem kick = new MenuItem(tr("inventorytodo.share.menu.kick"), () -> pick(others(l), "inventorytodo.share.menu.no_members",
-            p -> ask(tr("inventorytodo.share.prompt.kick", p, l.name), tr("inventorytodo.share.btn.kick"), () -> sc.kick(l.id, p)), mx, my));
-        MenuItem rename = new MenuItem(tr("inventorytodo.share.menu.rename"), () -> askName(tr("inventorytodo.share.prompt.rename"), l.name, n -> sc
-            .rename(l.id, n)));
-        MenuItem disband = new MenuItem(tr("inventorytodo.share.menu.disband"), () -> ask(tr("inventorytodo.share.prompt.disband", l.name), tr(
-            "inventorytodo.share.btn.disband"), () -> sc.disband(l.id)), 0xFFFF8080, true);
-        if (l.managed) {
-            if (!op) {
-                items.add(MenuItem.off(tr("inventorytodo.tab.oplist_info")));
-                showMenu(items, mx, my);
-                return;
+        for (String a : Rules.membersMenu(l.managed, sc.isOp(), l.isOwner(mc().playerName()), sc.viewer(l))) {
+            switch (a) {
+                case "info":
+                    items.add(MenuItem.off(tr("inventorytodo.tab.oplist_info")));
+                    break;
+                case "add":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.add_member"), () -> {
+                        List<String> names = new ArrayList<>();
+                        for (String p : mc().onlinePlayerNames()) if (!l.hasMember(p) && !names.contains(p)) names.add(p);
+                        pick(names, "inventorytodo.share.menu.no_players", p -> sc.addMember(l.id, p), mx, my);
+                    }));
+                    break;
+                case "invite":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.invite"), () -> {
+                        List<String> names = new ArrayList<>();
+                        for (String p : sc.moddedPlayers()) if (!l.hasMember(p)) names.add(p);
+                        pick(names, "inventorytodo.share.menu.no_mod_players", p -> sc.invite(l.id, p), mx, my);
+                    }));
+                    break;
+                case "kick":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.kick"), () -> pick(others(l), "inventorytodo.share.menu.no_members",
+                        p -> ask(tr("inventorytodo.share.prompt.kick", p, l.name), tr("inventorytodo.share.btn.kick"), () -> sc.kick(l.id, p)), mx, my)));
+                    break;
+                case "leave":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.leave"), () -> ask(tr(l.managed ? "inventorytodo.share.prompt.leave_oplist"
+                        : l.members.size() <= 1 ? "inventorytodo.share.prompt.leave_last" : "inventorytodo.share.prompt.leave", l.name), tr(
+                            "inventorytodo.share.btn.leave"), () -> sc.leave(l.id))));
+                    break;
+                case "rename":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.rename"), () -> askName(tr("inventorytodo.share.prompt.rename"), l.name,
+                        n -> sc.rename(l.id, n))));
+                    break;
+                case "owner":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.owner"), () -> pick(others(l), "inventorytodo.share.menu.no_members",
+                        p -> ask(tr("inventorytodo.share.prompt.owner", p, l.name), tr("inventorytodo.share.btn.ok"), () -> sc.transfer(l.id, p)), mx,
+                        my)));
+                    break;
+                case "disband":
+                    items.add(new MenuItem(tr("inventorytodo.share.menu.disband"), () -> ask(tr("inventorytodo.share.prompt.disband", l.name), tr(
+                        "inventorytodo.share.btn.disband"), () -> sc.disband(l.id)), 0xFFFF8080, true));
+                    break;
+                default:
+                    break;
             }
-            items.add(new MenuItem(tr("inventorytodo.share.menu.add_member"), () -> {
-                List<String> names = new ArrayList<>();
-                for (String p : mc().onlinePlayerNames()) if (!l.hasMember(p) && !names.contains(p)) names.add(p);
-                pick(names, "inventorytodo.share.menu.no_players", p -> sc.addMember(l.id, p), mx, my);
-            }));
-            items.add(kick);
-            items.add(rename);
-            if (!sc.viewer(l)) items.add(new MenuItem(tr("inventorytodo.share.menu.leave"), () -> ask(tr("inventorytodo.share.prompt.leave_oplist",
-                l.name), tr("inventorytodo.share.btn.leave"), () -> sc.leave(l.id))));
-            items.add(disband);
-            showMenu(items, mx, my);
-            return;
-        }
-        boolean owner = l.isOwner(mc().playerName()) || op;
-        items.add(new MenuItem(tr("inventorytodo.share.menu.invite"), () -> {
-            List<String> names = new ArrayList<>();
-            for (String p : sc.moddedPlayers()) if (!l.hasMember(p)) names.add(p);
-            pick(names, "inventorytodo.share.menu.no_mod_players", p -> sc.invite(l.id, p), mx, my);
-        }));
-        if (owner) items.add(kick);
-        items.add(new MenuItem(tr("inventorytodo.share.menu.leave"), () -> ask(
-            tr(l.members.size() <= 1 ? "inventorytodo.share.prompt.leave_last" : "inventorytodo.share.prompt.leave", l.name),
-            tr("inventorytodo.share.btn.leave"), () -> sc.leave(l.id))));
-        if (owner) {
-            items.add(rename);
-            items.add(new MenuItem(tr("inventorytodo.share.menu.owner"), () -> pick(others(l), "inventorytodo.share.menu.no_members",
-                p -> ask(tr("inventorytodo.share.prompt.owner", p, l.name), tr("inventorytodo.share.btn.ok"), () -> sc.transfer(l.id, p)), mx, my)));
-            items.add(disband);
         }
         showMenu(items, mx, my);
     }
@@ -2227,7 +2217,8 @@ public final class TodoPanel {
                     tip.add(tr("inventorytodo.op.tip.locked"));
                     if (!Rules.canDelete(le)) tip.add("§7" + tr("inventorytodo.op.tip.no_delete"));
                     if (!Rules.canEdit(le)) tip.add("§7" + tr("inventorytodo.op.tip.no_edit"));
-                } else tip.add(tr("inventorytodo.tip.delete"));
+                } else if (h.index >= 0 && h.index < store.entries.size() && Rules.canDelete(store.entries.get(h.index))) tip.add(tr(
+                    "inventorytodo.tip.delete"));
                 break;
             case BTN_ADD_TEXT:
                 tip.add(tr("inventorytodo.tip.addtext"));
@@ -2609,7 +2600,7 @@ public final class TodoPanel {
             if (selecting) continue;
             boolean delHover = inside(mx, my, px + pw - 11, ry, 10, ROW_H) && menu == null;
             if (Rules.locked(e) && !Rules.canDelete(e)) drawLock(g, px + pw - 9, ry + 5);
-            else g.text("x", px + pw - 8, ry + 5, delHover ? 0xFFFF5555 : 0xFF707080, false);
+            else if (Rules.canDelete(e)) g.text("x", px + pw - 8, ry + 5, delHover ? 0xFFFF5555 : 0xFF707080, false);
         }
         if (field != null && editIndex >= scroll && editIndex < scroll + rowsVisible) field.draw(g, null);
     }
