@@ -151,6 +151,15 @@ public final class Rules {
         return a;
     }
 
+    /**
+     * Hint line of the members tooltip (full lang key): names only what {@link #membersMenu} offers. Oplists seen by
+     * a non-OP get the neutral info line (no click hint).
+     */
+    public static String membersTip(boolean managed, boolean op, boolean owner, boolean viewer) {
+        if (managed) return op ? "inventorytodo.share.tip.members.op" : "inventorytodo.tab.oplist_info";
+        return owner || op ? "inventorytodo.share.tip.members.manage" : "inventorytodo.share.tip.members";
+    }
+
     public static int maxChestRows() {
         ShareServer.Config c = cfg();
         return c == null ? 30 : c.maxChestRows;

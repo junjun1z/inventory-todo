@@ -721,6 +721,8 @@ public class OpsSelfTestMod {
             });
             add("menus: oplist members (OP)", 10, () -> {
                 if (stepTicks < 5) return false;
+                List<String> tip = membersTooltip();
+                check("oplist members tooltip (OP): add/remove hint", hasTip(tip, "inventorytodo.share.tip.members.op"), tip);
                 panelMenu("membersMenu", -1);
                 return true;
             });
@@ -729,6 +731,9 @@ public class OpsSelfTestMod {
                 shot("ops17_members_oplist_op");
                 closeMenu();
                 setOp(false);
+                List<String> tip = membersTooltip();
+                check("oplist members tooltip (player): no click hint", hasTip(tip, "inventorytodo.tab.oplist_info")
+                    && !hasTip(tip, "inventorytodo.share.tip.members") && !hasTip(tip, "inventorytodo.share.tip.members.op"), tip);
                 panelMenu("membersMenu", -1);
                 return true;
             });
@@ -749,6 +754,10 @@ public class OpsSelfTestMod {
             });
             add("menus: sharelist members", 10, () -> {
                 if (stepTicks < 5) return false;
+                List<String> tip = membersTooltip();
+                check("sharelist members tooltip (owner): manage hint", hasTip(tip, "inventorytodo.share.tip.members.manage"), tip);
+                check("sharelist members tooltip key (member, not OP)", Rules.membersTip(false, false, false, false)
+                    .equals("inventorytodo.share.tip.members"), null);
                 panelMenu("membersMenu", -1);
                 return true;
             });
@@ -845,6 +854,31 @@ public class OpsSelfTestMod {
             m.setAccessible(true);
             m.invoke(TodoPanel.INSTANCE, x, y);
         }
+    }
+
+    /** Members line tooltip as drawn (finds the line by hit testing down from the panel top) */
+    private List<String> membersTooltip() throws Exception {
+        java.lang.reflect.Field fx = TodoPanel.class.getDeclaredField("px"), fy = TodoPanel.class.getDeclaredField("py");
+        fx.setAccessible(true);
+        fy.setAccessible(true);
+        Method ht = TodoPanel.class.getDeclaredMethod("hitTest", int.class, int.class);
+        ht.setAccessible(true);
+        int x = fx.getInt(TodoPanel.INSTANCE) + 40, y0 = fy.getInt(TodoPanel.INSTANCE);
+        for (int y = y0; y < y0 + 80; y++) {
+            Object h = ht.invoke(TodoPanel.INSTANCE, x, y);
+            java.lang.reflect.Field tf = h.getClass().getDeclaredField("type");
+            tf.setAccessible(true);
+            if ("MEMBERS".equals(String.valueOf(tf.get(h))))
+                return TodoPanel.INSTANCE.panelTooltip((GuiContainer) mc().currentScreen, x, y);
+        }
+        return null;
+    }
+
+    private static boolean hasTip(List<String> tip, String key) {
+        if (tip == null) return false;
+        String t = net.minecraft.util.StatCollector.translateToLocal(key);
+        for (String l : tip) if (l.endsWith(t) && l.length() <= t.length() + 2) return true;
+        return false;
     }
 
     private void closeMenu() throws Exception {

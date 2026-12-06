@@ -2152,7 +2152,15 @@ public final class TodoPanel {
                 for (ShareClient.Member m : l.members) tip.add(
                     (m.online ? "§a● §f" : "§8○ §7") + m.name
                         + (m.owner ? " §e" + tr("inventorytodo.share.tip.owner") : ""));
-                tip.add(EnumChatFormatting.DARK_GRAY + tr("inventorytodo.share.tip.members"));
+                tip.add(
+                    EnumChatFormatting.DARK_GRAY + tr(
+                        Rules.membersTip(
+                            l.managed,
+                            share().isOp(),
+                            l.isOwner(
+                                Core.mc()
+                                    .playerName()),
+                            share().viewer(l))));
                 break;
             }
             case ROW_CHECK:

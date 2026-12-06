@@ -948,6 +948,9 @@ public final class OpsSelfTest {
                 List<String> a = Rules.membersMenu(true, true, false, false);
                 check("oplist members menu (OP): add, kick, rename, leave, disband", a.equals(java.util.Arrays.asList("add", "kick", "rename", "leave",
                     "disband")), a);
+                List<String> tip = membersTooltip();
+                check("oplist members tooltip (OP): add/remove hint", tip != null && tip.contains("§8" + mc().tr("inventorytodo.share.tip.members.op")),
+                    tip);
                 membersMenuAt();
                 dev.parkMouse();
                 return true;
@@ -957,6 +960,9 @@ public final class OpsSelfTest {
                 dev.screenshot("ops_members_oplist_op");
                 closeMenu();
                 setOp(false);
+                List<String> tip = membersTooltip();
+                check("oplist members tooltip (player): no click hint", tip != null && tip.contains("§8" + mc().tr("inventorytodo.tab.oplist_info"))
+                    && !String.join("|", tip).contains(mc().tr("inventorytodo.share.tip.members")), tip);
                 membersMenuAt();
                 return true;
             });
@@ -981,6 +987,14 @@ public final class OpsSelfTest {
                 if (!openInventory() || stepTicks < 5) return false;
                 check("sharelist members menu (not owner, not OP): invite, leave", Rules.membersMenu(false, false, false, false)
                     .equals(java.util.Arrays.asList("invite", "leave")), null);
+                List<String> tip = membersTooltip();
+                check("sharelist members tooltip (owner): manage hint", tip != null && tip.contains("§8" + mc().tr("inventorytodo.share.tip.members.manage")),
+                    tip);
+                setOp(false);
+                ShareClient.SharedList l = sc().active();
+                check("sharelist members tooltip (owner, not OP): manage hint", l != null && l.isOwner(mc().playerName()) && membersTooltip().contains(
+                    "§8" + mc().tr("inventorytodo.share.tip.members.manage")), null);
+                setOp(true);
                 membersMenuAt();
                 dev.parkMouse();
                 return true;
@@ -1072,6 +1086,25 @@ public final class OpsSelfTest {
         Method m = TodoPanel.class.getDeclaredMethod("openMenu", int.class, int.class, int.class);
         m.setAccessible(true);
         m.invoke(TodoPanel.INSTANCE, entry, (Integer) pf("px") + 60, (Integer) pf("py") + 30 + entry * 18);
+    }
+
+    /** Members line tooltip as drawn (finds the line by hit testing down from the panel top) */
+    @SuppressWarnings("unchecked")
+    private List<String> membersTooltip() throws Exception {
+        Method ht = TodoPanel.class.getDeclaredMethod("hitTest", double.class, double.class);
+        ht.setAccessible(true);
+        int x = (Integer) pf("px") + 40, y0 = (Integer) pf("py");
+        for (int y = y0; y < y0 + 80; y++) {
+            Object h = ht.invoke(TodoPanel.INSTANCE, (double) x, (double) y);
+            Field tf = h.getClass().getDeclaredField("type");
+            tf.setAccessible(true);
+            if ("MEMBERS".equals(String.valueOf(tf.get(h)))) {
+                Method pt = TodoPanel.class.getDeclaredMethod("panelTooltip", h.getClass());
+                pt.setAccessible(true);
+                return (List<String>) pt.invoke(TodoPanel.INSTANCE, h);
+            }
+        }
+        return null;
     }
 
     private void membersMenuAt() throws Exception {

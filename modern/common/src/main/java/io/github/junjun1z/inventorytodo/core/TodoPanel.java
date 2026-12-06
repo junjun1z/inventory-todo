@@ -2265,7 +2265,7 @@ public final class TodoPanel {
                 tip.add((l.managed ? share().tabName(ShareClient.TAB_SERVER) + ": " : "") + l.name);
                 for (ShareClient.Member m : l.members)
                     tip.add((m.online ? "§a\u25cf §f" : "§8\u25cb §7") + m.name + (m.owner ? " §e" + tr("inventorytodo.share.tip.owner") : ""));
-                tip.add("§8" + tr("inventorytodo.share.tip.members"));
+                tip.add("§8" + tr(Rules.membersTip(l.managed, share().isOp(), l.isOwner(mc().playerName()), share().viewer(l))));
                 break;
             }
             case BTN_SHARE:

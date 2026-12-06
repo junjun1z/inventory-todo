@@ -603,6 +603,18 @@ public final class ShareLogicTest {
         return new ArrayList<>(sc.devChat);
     }
 
+    /** English text of a lang key from the bundled en_us.json (null if missing). */
+    private static String langEn(String key) {
+        java.io.InputStream in = ShareLogicTest.class.getResourceAsStream("/assets/inventorytodo/lang/en_us.json");
+        if (in == null) return null;
+        try (java.io.Reader r = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+            @SuppressWarnings("deprecation") JsonElement v = new com.google.gson.JsonParser().parse(r).getAsJsonObject().get(key);
+            return v == null ? null : v.getAsString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static boolean has(List<String> lines, String part) {
         for (String s : lines) if (s.contains(part)) return true;
         return false;
@@ -648,6 +660,39 @@ public final class ShareLogicTest {
         check("menu: sharelist, owner", s.apply(Rules.membersMenu(false, false, true, false)).equals("[invite, kick, leave, rename, owner, disband]"),
             null);
         check("menu: sharelist, OP not owner", Rules.membersMenu(false, true, false, false).equals(Rules.membersMenu(false, false, true, false)), null);
+
+        // members tooltip: the hint names only what that menu offers
+        check("tip: oplist, not OP -> no click hint", Rules.membersTip(true, false, false, false).equals("inventorytodo.tab.oplist_info"), null);
+        check("tip: oplist, OP member", Rules.membersTip(true, true, false, false).equals("inventorytodo.share.tip.members.op"), null);
+        check("tip: oplist, OP viewer", Rules.membersTip(true, true, false, true).equals("inventorytodo.share.tip.members.op"), null);
+        check("tip: sharelist, member", Rules.membersTip(false, false, false, false).equals("inventorytodo.share.tip.members"), null);
+        check("tip: sharelist, owner", Rules.membersTip(false, false, true, false).equals("inventorytodo.share.tip.members.manage"), null);
+        check("tip: sharelist, OP not owner", Rules.membersTip(false, true, false, false).equals("inventorytodo.share.tip.members.manage"), null);
+        {
+            // every hint key exists in all languages; non-OP oplist and member sharelist hints never promise manage actions
+            String[] langs = {"en_us", "ja_jp", "zh_cn", "zh_tw", "ko_kr", "ru_ru", "de_de", "fr_fr", "es_es", "pt_br"};
+            boolean ok = true;
+            List<String> bad = new java.util.ArrayList<>();
+            for (String lang : langs) {
+                java.io.InputStream in = ShareLogicTest.class.getResourceAsStream("/assets/inventorytodo/lang/" + lang + ".json");
+                String json = "";
+                if (in != null) try (java.util.Scanner sc2 = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+                    json = sc2.hasNext() ? sc2.next() : "";
+                }
+                for (String k : new String[] {"inventorytodo.share.tip.members", "inventorytodo.share.tip.members.manage",
+                    "inventorytodo.share.tip.members.op", "inventorytodo.tab.oplist_info"})
+                    if (!json.contains("\"" + k + "\"")) {
+                        ok = false;
+                        bad.add(lang + ":" + k);
+                    }
+            }
+            check("tip: hint keys in all 10 languages", ok, bad);
+            String en = langEn("inventorytodo.share.tip.members");
+            check("tip: member hint (en) lists only invite / leave", en != null && en.contains("invite") && en.contains("leave") && !en.contains(
+                "more") && !en.contains("remove"), en);
+            String info = langEn("inventorytodo.tab.oplist_info");
+            check("tip: non-OP oplist hint is not a click hint", info != null && !info.startsWith("Click"), info);
+        }
 
         // row menu: actions the settings forbid are left out (shared list shown)
         Commands.run("switch sharelist " + l.name);

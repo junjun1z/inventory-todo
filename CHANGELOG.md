@@ -3,7 +3,7 @@
 All notable changes to Inventory ToDo. The newest version is at the top.
 The release workflow uses the section that matches the tag as the release notes.
 
-## [1.4.0]
+## [1.4.0] - 2026-12-06
 
 ### Added
 - **Commands for server OPs and map makers** (OP level 2, the server console and **command blocks**; the server needs the mod):
@@ -26,7 +26,7 @@ The release workflow uses the section that matches the tag as the release notes.
 ### Changed
 - `server.json`: `enabled` is now called `sharedLists` (the old name is still read).
 - `/invtodo share ...` is now `/invtodo sharelist ...` (`share` still works).
-- Menus only show what you can do: players don't see rename / disband / remove on server lists or on shared lists they don't own, and row actions the server settings forbid (edit, tick, delete, send) are left out instead of being refused.
+- Menus only show what you can do: players don't see rename / disband / remove on server lists or on shared lists they don't own, and row actions the server settings forbid (edit, tick, delete, send) are left out instead of being refused. The hint under the members line names only what you can do there.
 - Wording: "admin" is now "OP" everywhere (settings screen, notices, wiki).
 
 ## [1.3.0] - 2026-12-01
