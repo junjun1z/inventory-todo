@@ -3,6 +3,12 @@
 All notable changes to Inventory ToDo. The newest version is at the top.
 The release workflow uses the section that matches the tag as the release notes.
 
+## [1.4.2] - 2026-12-08
+
+### Fixed
+- With **IMBlocker** installed, Chinese, Japanese and Korean text could not be typed into the panel's text fields (+ Note, row text, search, list names, server settings): IMBlocker kept the input method in English mode because it did not see a focused text field. The panel now tells IMBlocker when one of its fields has focus, and the IME candidate window opens at the panel's cursor (Minecraft 1.16.5 and newer, the versions IMBlocker supports). Without IMBlocker nothing changes. ([#1](https://github.com/junjun1z/inventory-todo/issues/1))
+- Servers with the mod are more robust against modified clients: oversized row-order and item-count messages no longer stall the server tick, and the copy of a player's personal list the server keeps for OP commands is capped at 20,000 rows (all versions, including 1.7.10).
+
 ## [1.4.1] - 2026-12-07
 
 ### Added

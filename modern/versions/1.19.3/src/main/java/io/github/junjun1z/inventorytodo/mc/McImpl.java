@@ -334,6 +334,16 @@ public class McImpl implements Mc {
     }
 
     @Override
+    public void setTextInputActive(Object owner, boolean active) {
+        ImeProxy.setActive(owner, active);
+    }
+
+    @Override
+    public void textInputFrame(Object owner, int textX, int textY, String beforeCursor) {
+        ImeProxy.frame(owner, textX, textY, beforeCursor);
+    }
+
+    @Override
     public boolean isShiftDown() {
         return Screen.hasShiftDown();
     }

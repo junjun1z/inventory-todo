@@ -76,7 +76,7 @@ features:
 **ダウンロード:** [Modrinth](https://modrinth.com/mod/inventory-todo) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/inventory-todo) · [ソースコード](https://github.com/junjun1z/inventory-todo)
 
 ::: tip バージョンについて
-この wiki は **Inventory ToDo 1.4.1** の内容です。<Badge type="tip" text="1.4.0+" /> や <Badge type="tip" text="1.3.0+" /> の付いた項目は、そのバージョンで追加された機能です。
+この wiki は **Inventory ToDo 1.4.2** の内容です。<Badge type="tip" text="1.4.0+" /> や <Badge type="tip" text="1.3.0+" /> の付いた項目は、そのバージョンで追加された機能です。
 :::
 
 </div>

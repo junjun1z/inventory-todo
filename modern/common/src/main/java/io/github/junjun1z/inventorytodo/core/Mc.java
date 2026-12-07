@@ -119,6 +119,13 @@ public interface Mc {
      */
     default void setTextInputActive(Object owner, boolean active) {}
 
+    /**
+     * Called every frame after the focused text field was drawn: GUI position of its text and the visible text
+     * before the cursor. Lets IME mods (IMBlocker) see a focused vanilla text field and puts the IME candidate
+     * window at the cursor. Default: nothing to do.
+     */
+    default void textInputFrame(Object owner, int textX, int textY, String beforeCursor) {}
+
     boolean isShiftDown();
 
     boolean isCtrlDown();

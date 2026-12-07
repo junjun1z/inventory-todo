@@ -802,12 +802,16 @@ public final class ShareServer {
         sendPlayers();
     }
 
+    /** Rows of a personal list the server keeps (a modified client must not fill the memory) */
+    private static final int MAX_PERSONAL_ROWS = 20000;
+
     /** A client's personal list (in parts), kept so OP commands can work on it */
     private void personal(UUID p, JsonObject m) {
         int part = Proto.num(m, "part", 0), parts = Math.max(1, Proto.num(m, "parts", 1));
         List<Row> in = part == 0 ? new ArrayList<>() : personalIn.get(p);
         if (in == null) return;
         for (JsonElement el : Proto.arr(m, "rows")) {
+            if (in.size() >= MAX_PERSONAL_ROWS) break;
             JsonObject c = Proto.cleanRow(el);
             if (c == null || !c.has("id")) continue;
             Row r = Row.of(c);
@@ -1070,9 +1074,11 @@ public final class ShareServer {
     private static void reorder(SList l, JsonArray ids) {
         List<Row> listed = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        Map<String, Row> byId = new HashMap<>();
+        for (Row r : l.rows) if (!byId.containsKey(r.id)) byId.put(r.id, r);
         for (JsonElement el : ids) {
             if (!el.isJsonPrimitive()) continue;
-            Row r = l.row(el.getAsString());
+            Row r = byId.get(el.getAsString());
             if (r != null && seen.add(r.id)) listed.add(r);
         }
         List<Row> out = new ArrayList<>(listed);
@@ -1088,7 +1094,12 @@ public final class ShareServer {
         Map<String, Integer> mine = counts.get(p);
         if (mine == null) counts.put(p, mine = new HashMap<>());
         Set<SList> touched = new LinkedHashSet<>();
-        List<SList> my = visibleListsOf(p);
+        Map<String, List<SList>> where = new HashMap<>();
+        for (SList l : visibleListsOf(p)) for (Row r : l.rows) {
+            List<SList> in = where.get(r.id);
+            if (in == null) where.put(r.id, in = new ArrayList<>());
+            if (!in.contains(l)) in.add(l);
+        }
         for (Map.Entry<String, JsonElement> e : Proto.obj(m, "counts")
             .entrySet()) {
             int n;
@@ -1098,13 +1109,11 @@ public final class ShareServer {
             } catch (Exception ex) {
                 continue;
             }
-            for (SList l : my) {
-                if (l.row(e.getKey()) != null) {
-                    touched.add(l);
-                    if (n == 0) mine.remove(e.getKey());
-                    else mine.put(e.getKey(), n);
-                }
-            }
+            List<SList> in = where.get(e.getKey());
+            if (in == null) continue;
+            touched.addAll(in);
+            if (n == 0) mine.remove(e.getKey());
+            else mine.put(e.getKey(), n);
         }
         for (SList l : touched) sendCounts(l);
     }

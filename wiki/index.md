@@ -76,7 +76,7 @@ Keep one **shared list** with your friends: everyone's items count toward the sa
 **Download:** [Modrinth](https://modrinth.com/mod/inventory-todo) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/inventory-todo) · [Source code](https://github.com/junjun1z/inventory-todo)
 
 ::: tip Version note
-This wiki describes **Inventory ToDo 1.4.1**. Sections marked <Badge type="tip" text="1.4.0+" /> or <Badge type="tip" text="1.3.0+" /> are new in that version.
+This wiki describes **Inventory ToDo 1.4.2**. Sections marked <Badge type="tip" text="1.4.0+" /> or <Badge type="tip" text="1.3.0+" /> are new in that version.
 :::
 
 </div>

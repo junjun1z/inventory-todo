@@ -2373,6 +2373,13 @@ public final class TodoPanel {
         } catch (Throwable t) {
             Log.error("Error while drawing the panel", t);
         }
+        if (textInputOwner != null) {
+            try {
+                mc().textInputFrame(textInputOwner, textInputOwner.drawnTextX, textInputOwner.drawnTextY, textInputOwner.drawnBeforeCursor);
+            } catch (Throwable t) {
+                Log.debug("text input frame failed: " + t);
+            }
+        }
         if (dragging || hudDragging || menu != null) return;
         if (!insidePanel(mx, my)) return;
         Object held = mc().carriedStack();

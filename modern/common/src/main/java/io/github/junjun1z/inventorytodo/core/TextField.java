@@ -13,6 +13,9 @@ public final class TextField {
     private int cursor;
     private boolean focused = true;
     private long blinkStart = System.currentTimeMillis();
+    /** Where the last draw put the text and the visible part before the cursor (for the IME candidate window) */
+    public int drawnTextX, drawnTextY;
+    public String drawnBeforeCursor = "";
 
     public TextField(int width, int maxLength, boolean digitsOnly) {
         this.width = width;
@@ -166,6 +169,9 @@ public final class TextField {
         g.fill(x - 1, y - 1, x + width + 1, y + height + 1, focused ? 0xFFE0E0E0 : 0xFFA0A0A0);
         g.fill(x, y, x + width, y + height, 0xFF000000);
         int ty = y + (height - 8) / 2;
+        drawnTextX = x + 4;
+        drawnTextY = ty;
+        drawnBeforeCursor = "";
         if (text.isEmpty() && !focused && placeholder != null) {
             g.text(g.trim(placeholder, width - 8), x + 4, ty, 0xFF707080, false);
             return;
@@ -176,6 +182,9 @@ public final class TextField {
         while (start < before.length() && g.textWidth(before.substring(start)) > avail) start++;
         String shown = g.trim(text.substring(start), avail);
         g.text(shown, x + 4, ty, 0xFFE0E0E0, true);
+        drawnTextX = x + 4;
+        drawnTextY = ty;
+        drawnBeforeCursor = text.substring(start, Math.max(start, Math.min(cursor, start + shown.length())));
         if (focused && ((System.currentTimeMillis() - blinkStart) / 500) % 2 == 0) {
             int cx = x + 4 + g.textWidth(text.substring(start, Math.max(start, Math.min(cursor, start + shown.length()))));
             g.fill(cx, ty - 1, cx + 1, ty + 9, 0xFFD0D0D0);

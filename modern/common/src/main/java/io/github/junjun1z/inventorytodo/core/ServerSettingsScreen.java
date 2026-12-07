@@ -378,6 +378,8 @@ public final class ServerSettingsScreen {
         try {
             checkPending();
             renderImpl(width, height);
+            if (focused != null) Core.mc()
+                .textInputFrame(this, focused.drawnTextX, focused.drawnTextY, focused.drawnBeforeCursor);
         } catch (Throwable t) {
             Log.warn("Settings screen failed", t);
             close = true;

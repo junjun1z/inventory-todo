@@ -404,6 +404,8 @@ public class McImpl implements Mc {
     private static java.lang.reflect.Method textInputManager, onTextInputFocusChange, mouseState;
     private static boolean sdl;
 
+    private static java.lang.reflect.Method setTextInputArea;
+
     /** Minecraft 26.x enables SDL text input only for a focused text field: do the same for the panel */
     @Override
     public void setTextInputActive(Object owner, boolean active) {
@@ -416,6 +418,23 @@ public class McImpl implements Mc {
             onTextInputFocusChange.invoke(textInputManager.invoke(mc()), owner, active);
         } catch (Throwable t) {
             Log.debug("text input manager unavailable: " + t);
+        }
+        // IMBlocker ignores the call above and only enables the IME for focused vanilla text fields
+        ImeProxy.setActive(owner, active);
+    }
+
+    @Override
+    public void textInputFrame(Object owner, int textX, int textY, String beforeCursor) {
+        ImeProxy.frame(owner, textX, textY, beforeCursor);
+        // IME candidate window at the cursor, like EditBox does while it is drawn
+        try {
+            if (textInputManager == null) return;
+            if (setTextInputArea == null) setTextInputArea = textInputManager.getReturnType()
+                .getMethod("setTextInputArea", int.class, int.class, int.class, int.class);
+            int cx = textX + mc().font.width(beforeCursor == null ? "" : beforeCursor);
+            setTextInputArea.invoke(textInputManager.invoke(mc()), cx, textY, cx + 1, textY + 10);
+        } catch (Throwable t) {
+            setTextInputArea = null;
         }
     }
 
