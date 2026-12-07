@@ -27,8 +27,8 @@ REPO = "junjun1z/inventory-todo"
 
 SLUG = "inventory-todo"
 TITLE = "Inventory ToDo"
-SUMMARY = ("A to-do list next to your inventory: notes and item goals that count up as you collect. "
-           "Works in any modpack, with any mods - no required dependencies.")
+SUMMARY = ("A to-do list next to your inventory: notes and item goals that count up as you collect - "
+           "share it with your friends. Works in any modpack, with any mods - no required dependencies.")
 CATEGORIES = ["utility", "management"]
 LINKS = {
     "source_url": "https://github.com/%s" % REPO,
@@ -49,6 +49,7 @@ GALLERY_TITLES = {
     "minimized": "Minimized to a small icon with the number of open tasks",
     "settings": "In-game settings",
     "nei-gtnh": "Minecraft 1.7.10 in GT New Horizons, with NEI",
+    "shared-list": "Share a list with friends: everyone's items count toward the goal, the hover shows who has how many",
 }
 
 
@@ -157,7 +158,7 @@ def icon(s, dry):
     print("Icon uploaded")
 
 
-FEATURED = "01_inventory-panel"
+FEATURED = "11_shared-list"
 
 
 def gallery(s, dry, replace=False):

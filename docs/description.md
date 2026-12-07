@@ -1,16 +1,19 @@
 # Inventory ToDo
 
-**A to-do list right next to your inventory.** Write notes, set item goals ("64 Iron Ingots", "4 Diamonds") and watch them count up automatically as you collect things.
+**A to-do list right next to your inventory — share it with your friends.** Write notes, set item goals ("64 Iron Ingots", "4 Diamonds") and watch them count up automatically as you collect things. Play together on one shared list: everyone's items count toward the same goal.
 
 > **Works in any modpack, with any combination of mods — no required dependencies.**
 > Drop it into a huge kitchen-sink pack, a tech pack, a vanilla-plus pack or plain Minecraft: it just works. Recipe viewers are optional extras, never requirements. (On Fabric it uses Fabric API, like most Fabric mods.)
 
 ![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif)
 
+![Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share.gif)
+
 **Video:** [Watch the intro on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
 
 ## Features
 
+- **Share your list with friends** — keep a shared team list where everyone's items count toward the same goal (hover a row to see who brought how many), invite friends with one click, or send rows to any player. Sending and copying work on any server; shared lists need the mod on the server too.
 - **Notes and item goals in one list** — click "+ Note" to write anything, or add an item and set how many you need.
 - **Live counting** — the list counts what is in your inventory and shows `[32/64]`. Rows tick themselves off (with strikethrough) when the goal is reached.
 - **Add items in seconds**
@@ -24,7 +27,6 @@
 - **Recipe ingredients** — Ctrl+click an item's icon to add the ingredients of its crafting recipe, multiplied by what you still need.
 - **Counts open containers too** — with a chest open, the counts include what is inside it (can be turned off).
 - **Per-world or global lists** — every world and server has its own list by default; switch to one list for all worlds if you prefer.
-- **Share your list with friends** — send rows to another player, copy/paste lists, or keep a shared team list on a server (see below). *New in 1.3*
 - **For server OPs & map makers** — OPs and command blocks can put quests into players' lists (text, items or a whole chest), tick them when the boss dies, and lock the settings. *New in 1.4*
 - **Key bindings** — add the hovered item with a key, toggle the HUD, and more.
 - **Remembers exact items** — metadata and NBT are kept, so specific machines, circuits or named items are counted correctly. Lists are saved per world/server and survive mods being added or removed.

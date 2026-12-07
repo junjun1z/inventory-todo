@@ -53,6 +53,11 @@ public interface DevPlatform {
     }
 
     /** GUI scale option (0 = auto); -1 if not available */
+    /** Opens a chest screen holding the given items (id -> count); false if not available */
+    default boolean openChest(java.util.Map<String, Integer> items) {
+        return false;
+    }
+
     default int guiScale() {
         return -1;
     }

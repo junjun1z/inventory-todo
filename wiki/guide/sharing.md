@@ -37,7 +37,7 @@ Pick **Send...** and choose an online player from the list. The rows travel as w
 - The list is sent one chat line per second; a short list takes 1 or 2 lines.
 - The other player's mod hides those lines and shows one message instead:
 
-  ![Chat: "_junjun1z sent you a ToDo list (3 rows): [Import] [Block this player]"](/images/share-received.webp)
+  ![Chat: "_junjun1z sent you a ToDo list (rows: 3): [Import] [Block this player]"](/images/share-received.webp)
 
 - **Nothing is added automatically.** Clicking **[Import]** adds the rows to the recipient's personal list (even if a shared list is shown at that moment).
 - Players without the mod see the raw lines, starting with a readable note that they need Inventory ToDo.
@@ -53,7 +53,7 @@ Pick **Send...** and choose an online player from the list. The rows travel as w
 
 To add a copied list, click **⇄ → Import from clipboard**. The panel asks for confirmation:
 
-![Prompt: "Add 12 rows to your personal list?" with Add and Cancel](/images/share-import-prompt.webp)
+![Prompt: "Add to your personal list (rows: 12)?" with Add and Cancel](/images/share-import-prompt.webp)
 
 Imported rows are always **added** to your personal list; nothing is replaced.
 

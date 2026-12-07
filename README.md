@@ -3,7 +3,7 @@
 <h1 align="center">Inventory ToDo</h1>
 
 <p align="center">
-A to-do list right next to your inventory — notes and item goals that count up as you collect.<br>
+A to-do list right next to your inventory — notes and item goals that count up as you collect. Share it with your friends.<br>
 <a href="https://modrinth.com/mod/inventory-todo">Modrinth</a> ·
 <a href="https://www.curseforge.com/minecraft/mc-mods/inventory-todo">CurseForge</a> ·
 <a href="README.ja.md">日本語</a>
@@ -14,10 +14,13 @@ A to-do list right next to your inventory — notes and item goals that count up
 
 <p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off" width="800"></p>
 
+<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share.gif" alt="Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many" width="800"></p>
+
 **Video:** [Watch the intro on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
 
 ## Features
 
+- **Share your list with friends** — keep a shared team list ([details](#sharing-new-in-13)) where everyone's items count toward the same goal (hover a row to see who brought how many), invite friends with one click, or send rows to any player. Sending and copying work on any server; shared lists need the mod on the server too.
 - **Notes and item goals in one list** — write anything, or add an item and set how many you need.
 - **Live counting** — shows `[32/64]` from your inventory and ticks rows off automatically when the goal is reached.
 - **Add items in seconds** — Alt+click in your inventory, click the panel while holding an item, search by name or ID (English names work in every language), or drag & drop from your recipe viewer.

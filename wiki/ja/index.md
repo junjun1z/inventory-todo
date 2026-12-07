@@ -5,7 +5,7 @@ description: Inventory ToDo は、インベントリの横に ToDo リストを�
 
 hero:
   name: Inventory ToDo
-  text: インベントリの横に ToDo リストを。
+  text: インベントリの横に ToDo リストを。友だちと共有も。
   tagline: メモとアイテムの目標数を書いておくと、集めた数が自動で増えていきます。Forge・Fabric・NeoForge の 1.7.10〜26.3 に対応。どんな modpack でも使えて、前提 mod は不要です。
   image:
     src: /images/icon_128.png
@@ -51,6 +51,12 @@ features:
 
 ![Inventory ToDo の動作：アイテム目標の追加、ホイールで目標数を変更、プレイ中は HUD でカウント、達成した行にチェック](/images/hero.gif)
 
+## 友だちと共有
+
+友だちと 1 つの**共有リスト**を使えます。みんなが持っているアイテムが同じ目標にまとめて数えられ、行にカーソルを合わせると誰が何個持ってきたかが分かります。招待はパネルからワンクリック。行を送る・リストをコピーするのはどのサーバーでも使えます。共有リストはサーバーにもこの mod が必要です。くわしくは [共有](/ja/guide/sharing) を見てください。
+
+![2 人で 1 つの共有リスト：Alex がチェストに鉄インゴットを入れると HUD の共有目標が増え、行にカーソルを合わせると誰が何個持ってきたかが分かる](/images/share.gif)
+
 ## 動画
 
 <iframe style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px;" src="https://www.youtube-nocookie.com/embed/wbStnT5S_GQ" title="Inventory ToDo: A To-Do List Next to Your Inventory | Minecraft Mod Showcase" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
@@ -70,7 +76,7 @@ features:
 **ダウンロード:** [Modrinth](https://modrinth.com/mod/inventory-todo) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/inventory-todo) · [ソースコード](https://github.com/junjun1z/inventory-todo)
 
 ::: tip バージョンについて
-この wiki は **Inventory ToDo 1.4.0** の内容です。<Badge type="tip" text="1.4.0+" /> や <Badge type="tip" text="1.3.0+" /> の付いた項目は、そのバージョンで追加された機能です。
+この wiki は **Inventory ToDo 1.4.1** の内容です。<Badge type="tip" text="1.4.0+" /> や <Badge type="tip" text="1.3.0+" /> の付いた項目は、そのバージョンで追加された機能です。
 :::
 
 </div>

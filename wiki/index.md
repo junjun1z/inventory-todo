@@ -5,7 +5,7 @@ description: Inventory ToDo is a Minecraft mod that puts a to-do list next to yo
 
 hero:
   name: Inventory ToDo
-  text: A to-do list right next to your inventory.
+  text: A to-do list right next to your inventory. Share it with your friends.
   tagline: Notes and item goals that count up as you collect. Forge, Fabric and NeoForge from 1.7.10 to 26.3. Works in any modpack, no required dependencies.
   image:
     src: /images/icon_128.png
@@ -51,6 +51,12 @@ features:
 
 ![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](/images/hero.gif)
 
+## Play together
+
+Keep one **shared list** with your friends: everyone's items count toward the same goal, and hovering a row shows who brought how many. Invite with one click from the panel. Sending rows and copying lists work on any server; shared lists need the mod on the server too. See [Sharing](/guide/sharing).
+
+![Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many](/images/share.gif)
+
 ## Video
 
 <iframe style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px;" src="https://www.youtube-nocookie.com/embed/wbStnT5S_GQ" title="Inventory ToDo: A To-Do List Next to Your Inventory | Minecraft Mod Showcase" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
@@ -70,7 +76,7 @@ features:
 **Download:** [Modrinth](https://modrinth.com/mod/inventory-todo) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/inventory-todo) · [Source code](https://github.com/junjun1z/inventory-todo)
 
 ::: tip Version note
-This wiki describes **Inventory ToDo 1.4.0**. Sections marked <Badge type="tip" text="1.4.0+" /> or <Badge type="tip" text="1.3.0+" /> are new in that version.
+This wiki describes **Inventory ToDo 1.4.1**. Sections marked <Badge type="tip" text="1.4.0+" /> or <Badge type="tip" text="1.3.0+" /> are new in that version.
 :::
 
 </div>

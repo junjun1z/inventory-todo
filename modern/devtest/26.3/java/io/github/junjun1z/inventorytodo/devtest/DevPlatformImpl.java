@@ -401,6 +401,23 @@ public class DevPlatformImpl implements DevPlatform {
     }
 
     @Override
+    public boolean openChest(java.util.Map<String, Integer> items) {
+        MinecraftServer server = mc().getSingleplayerServer();
+        if (server == null) return false;
+        server.execute(() -> {
+            ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+            net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(27);
+            int slot = 0;
+            for (java.util.Map.Entry<String, Integer> e : items.entrySet())
+                box.setItem(slot++, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(e.getKey())), e.getValue()));
+            p.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                (id, inv, pl) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inv, box),
+                net.minecraft.network.chat.Component.translatable("container.chest")));
+        });
+        return true;
+    }
+
+    @Override
     public void serverCommand(String cmd) {
         MinecraftServer server = mc().getSingleplayerServer();
         if (server == null) return;

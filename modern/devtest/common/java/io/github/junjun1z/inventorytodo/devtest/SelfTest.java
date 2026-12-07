@@ -71,6 +71,12 @@ public final class SelfTest {
             Log.info("HOVERTEST armed");
             return;
         }
+        if (flag.contains("wikishots")) {
+            WikiShots ws = new WikiShots(dev);
+            Core.devTick = ws::tick;
+            Log.info("WIKISHOTS armed");
+            return;
+        }
         if (flag.contains("showcase")) {
             Showcase sc = new Showcase(dev);
             Core.devTick = sc::tick;

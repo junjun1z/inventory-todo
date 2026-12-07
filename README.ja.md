@@ -3,7 +3,7 @@
 <h1 align="center">Inventory ToDo</h1>
 
 <p align="center">
-インベントリの横に出せる ToDo リスト。メモとアイテムの目標数を書いておくと、集めた数が自動で増えていきます。<br>
+インベントリの横に出せる ToDo リスト。メモとアイテムの目標数を書いておくと、集めた数が自動で増えていきます。友達と共有もできます。<br>
 <a href="https://modrinth.com/mod/inventory-todo">Modrinth</a> ·
 <a href="https://www.curseforge.com/minecraft/mc-mods/inventory-todo">CurseForge</a> ·
 <a href="README.md">English</a>
@@ -14,10 +14,13 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo の動作：アイテム目標の追加、ホイールで目標数を変更、プレイ中は HUD でカウント、達成した行にチェック" width="800"></p>
 
+<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share.gif" alt="2 人で 1 つの共有リスト：Alex がチェストに鉄インゴットを入れると HUD の共有目標が増え、行にカーソルを合わせると誰が何個持ってきたかが分かる" width="800"></p>
+
 **動画:** [紹介動画を YouTube で見る](https://youtu.be/wbStnT5S_GQ) · [junjun Lab チャンネルのほかの動画](https://www.youtube.com/@junjun_lab)
 
 ## できること
 
+- **友達とリストを共有** — チームの共有リストでは、みんなの持っているアイテムが同じ目標にまとめて数えられます（行にカーソルを合わせると誰が何個か分かります）。招待はワンクリック、ほかのプレイヤーへ行を送ることもできます。送る・コピーはどのサーバーでも使えます。共有リストはサーバーにもこの mod が必要です。
 - **メモとアイテム目標を 1 つのリストに** — 何でも書けるメモと、「鉄インゴット 64 個」のようなアイテム目標を並べて管理できます。
 - **所持数を自動でカウント** — インベントリの中身から `[32/64]` のように表示し、目標に届くと自動でチェック（打ち消し線）が付きます。
 - **アイテムの追加がすぐできる** — インベントリで Alt+クリック、アイテムを持ってパネルをクリック、名前や ID で検索（日本語でも英語名でも検索可）、レシピビューアーからドラッグ＆ドロップ。
