@@ -63,7 +63,7 @@ public final class TodoHud {
             || mc.gameSettings.showDebugInfo) return;
         ScaledResolution sr = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         Model m = model(sr.getScaledWidth(), sr.getScaledHeight(), false);
-        if (m != null) draw(m, 0x90000000);
+        if (m != null) draw(m, "NONE".equals(TodoConfig.hudBackground) ? 0 : 0x90000000);
     }
 
     /** Ghost frame {x, y, w, h} drawn in the last frame of a container screen, or null */
@@ -275,7 +275,7 @@ public final class TodoHud {
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         try {
             GL11.glDisable(GL11.GL_LIGHTING);
-            Gui.drawRect(x, y, x + w, y + m.h, bg);
+            if ((bg >>> 24) != 0) Gui.drawRect(x, y, x + w, y + m.h, bg);
             int ry = y + 2;
             for (int k = 0; k < m.sections.size(); k++) {
                 Section sec = m.sections.get(k);

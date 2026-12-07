@@ -257,6 +257,9 @@ public class SelfTestMod {
 
     // ------------------------------------------------------------------ misc
 
+    private List<TodoConfig.Pin> hudPinsBackup = new ArrayList<>();
+    private String hudSourceBackup = "CURRENT";
+
     private void shot(String name) {
         Minecraft mc = Minecraft.getMinecraft();
         ScreenShotHelper.saveScreenshot(
@@ -623,6 +626,34 @@ public class SelfTestMod {
                     shot("12_hud");
                     List<TodoEntry> hud = TodoPanel.INSTANCE.entriesForHud();
                     check("HUD has rows to show", !hud.isEmpty(), hud.size());
+                    TodoConfig.hudBackground = "NONE";
+                    step = 15;
+                    wait = 10;
+                    return;
+                }
+                case 15: {
+                    shot("12_hud_none");
+                    hudPinsBackup = new ArrayList<>(TodoConfig.hudPins);
+                    hudSourceBackup = TodoConfig.hudSource;
+                    TodoConfig.hudPins.clear();
+                    TodoConfig.hudPins.add(new TodoConfig.Pin("personal", ""));
+                    TodoConfig.hudSource = "PINNED";
+                    step = 16;
+                    wait = 10;
+                    return;
+                }
+                case 16: {
+                    shot("12_hud_pinned_none");
+                    TodoConfig.hudBackground = "GRAY";
+                    step = 17;
+                    wait = 10;
+                    return;
+                }
+                case 17: {
+                    shot("12_hud_pinned_gray");
+                    TodoConfig.hudPins.clear();
+                    TodoConfig.hudPins.addAll(hudPinsBackup);
+                    TodoConfig.hudSource = hudSourceBackup;
                     openInv();
                     step = 20;
                     wait = 10;

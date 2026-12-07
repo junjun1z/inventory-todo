@@ -28,6 +28,7 @@ final class HoverTest {
     private int step, wait, menuTicks, scaleIdx, hover, tint, origScale = -1, origWidth = 160;
     private Object screen;
     private Settings.HudSource origSource = Settings.HudSource.CURRENT;
+    private List<Settings.Pin> origPins = new ArrayList<>();
 
     HoverTest(DevPlatform dev) {
         this.dev = dev;
@@ -169,9 +170,16 @@ final class HoverTest {
                 return;
             case 18:
                 shot(prefix() + "hud_on");
+                cfg.hudBackground = Settings.HudBg.NONE;
+                step = 60;
+                wait = 10;
+                return;
+            case 60:
+                shot(prefix() + "hud_none");
+                cfg.hudBackground = Settings.HudBg.GRAY;
                 cfg.hudEnabled = false;
                 cfg.save();
-                step++;
+                step = 19;
                 wait = 10;
                 return;
             case 19:
@@ -326,8 +334,33 @@ final class HoverTest {
                 dev.screenshot("hover_send_chat");
                 log.add("chat: " + dev.chatLines());
                 dev.closeScreen();
+                // pinned lists on the HUD, gray and no background
+                origPins = new ArrayList<>(cfg.hudPins);
+                origSource = cfg.hudSource;
+                cfg.hudPins.clear();
+                cfg.hudPins.add(new Settings.Pin("personal", ""));
+                for (io.github.junjun1z.inventorytodo.share.ShareClient.SharedList l : sc().lists()) cfg.hudPins.add(new Settings.Pin(l.id, l.name));
+                cfg.hudSource = Settings.HudSource.PINNED;
+                cfg.hudEnabled = true;
+                step = 61;
+                wait = 10;
+                return;
+            case 61:
+                shot("hover_hud_pinned_gray");
+                cfg.hudBackground = Settings.HudBg.NONE;
+                step = 62;
+                wait = 10;
+                return;
+            case 62:
+                shot("hover_hud_pinned_none");
+                cfg.hudBackground = Settings.HudBg.GRAY;
+                cfg.hudPins.clear();
+                cfg.hudPins.addAll(origPins);
+                cfg.hudSource = origSource;
+                cfg.hudEnabled = false;
+                cfg.save();
                 hover = 0;
-                step++;
+                step = 40;
                 wait = 10;
                 return;
             case 40: { // containers

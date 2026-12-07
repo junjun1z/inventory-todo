@@ -39,6 +39,8 @@ public final class TodoConfig {
     public static int hudMaxRows = 6;
     /** HUD shows the list on screen (CURRENT) or the pinned lists stacked (PINNED) */
     public static String hudSource = "CURRENT";
+    /** HUD background: GRAY (translucent box) or NONE (text only, with shadow) */
+    public static String hudBackground = "GRAY";
     /** Lists pinned to the HUD, in order */
     public static final List<Pin> hudPins = new ArrayList<>();
 
@@ -160,6 +162,14 @@ public final class TodoConfig {
                 "CURRENT = the HUD shows the list shown in the panel, PINNED = the pinned lists stacked",
                 new String[] { "CURRENT", "PINNED" }),
             "hudSource").getString();
+        hudBackground = prop(
+            cfg.get(
+                CATEGORY,
+                "hudBackground",
+                "GRAY",
+                "GRAY = translucent gray box behind the HUD, NONE = no box (text with shadow only)",
+                new String[] { "GRAY", "NONE" }),
+            "hudBackground").getString();
         Property pins = cfg
             .get(CATEGORY, "hudPins", new String[0], "Lists pinned to the HUD (set in the panel settings)");
         pins.setShowInGui(false);

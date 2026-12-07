@@ -297,9 +297,9 @@ public final class SelfTest {
             case 6: {
                 dev.screenshot("selftest_settings");
                 Object scr = currentScreen;
-                panel().mouseClicked(scr, geti("px") + 20, geti("listTop") + 2 + 4 * 14 + 4, 0); // count open chests
+                panel().mouseClicked(scr, geti("px") + 20, geti("listTop") + 2 + 7 * 14 + 4, 0); // count open chests
                 check("Setting toggled (count containers)", !cfg.countOpenContainer, cfg.countOpenContainer);
-                panel().mouseClicked(scr, geti("px") + 20, geti("listTop") + 2 + 4 * 14 + 4, 0);
+                panel().mouseClicked(scr, geti("px") + 20, geti("listTop") + 2 + 7 * 14 + 4, 0);
                 panel().keyPressed(scr, Keys.ESCAPE);
                 check("Esc closes settings only", dev.screen() == scr && !(Boolean) getf("settingsOpen"), dev.screen());
                 // HUD button

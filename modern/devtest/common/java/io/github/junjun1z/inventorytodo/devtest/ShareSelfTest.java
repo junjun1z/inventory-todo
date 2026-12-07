@@ -655,7 +655,7 @@ public final class ShareSelfTest {
             });
             add("screenshot settings", 5, () -> {
                 shot("settings_en");
-                click(p("px") + 20, p("listTop") + 2 + 13 * 14 + 4, 0); // blocked players
+                click(p("px") + 20, p("listTop") + 2 + 14 * 14 + 4, 0); // blocked players
                 check("settings: blocked players menu", menuLabels().size() == 1 && menuLabels().get(0)
                     .contains("Bot"), menuLabels());
                 clickMenu("Bot");

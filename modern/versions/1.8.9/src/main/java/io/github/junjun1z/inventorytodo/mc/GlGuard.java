@@ -43,10 +43,20 @@ public final class GlGuard {
         a = BUF.get(3);
     }
 
-    /** Saves the state and pushes the matrix */
+    /** Saves the state, pushes the matrix and sets a plain GUI state (no lighting, depth or fog, white color) */
     public static GlGuard push() {
         GlGuard s = new GlGuard();
         GlStateManager.pushMatrix();
+        // start from a plain GUI state: a vanilla item tooltip leaves lighting on, which tints our fills
+        set(false, GlStateManager::enableLighting, GlStateManager::disableLighting);
+        set(false, () -> GlStateManager.enableLight(0), () -> GlStateManager.disableLight(0));
+        set(false, () -> GlStateManager.enableLight(1), () -> GlStateManager.disableLight(1));
+        set(false, GlStateManager::enableColorMaterial, GlStateManager::disableColorMaterial);
+        set(false, GlStateManager::enableRescaleNormal, GlStateManager::disableRescaleNormal);
+        set(false, GlStateManager::enableDepth, GlStateManager::disableDepth);
+        set(false, GlStateManager::enableFog, GlStateManager::disableFog);
+        GlStateManager.resetColor();
+        GlStateManager.color(1f, 1f, 1f, 1f);
         return s;
     }
 

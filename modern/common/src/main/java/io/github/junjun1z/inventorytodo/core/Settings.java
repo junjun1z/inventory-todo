@@ -42,6 +42,12 @@ public final class Settings {
         PINNED
     }
 
+    /** HUD background box: translucent gray, or none (text only, with shadow) */
+    public enum HudBg {
+        GRAY,
+        NONE
+    }
+
     /** One list pinned to the HUD ("personal" or a shared list id) with its own limits */
     public static final class Pin {
 
@@ -76,6 +82,7 @@ public final class Settings {
     /** Hide finished rows on the HUD */
     public boolean hudHideDone = true;
     public HudSource hudSource = HudSource.CURRENT;
+    public HudBg hudBackground = HudBg.GRAY;
     public java.util.List<Pin> hudPins = new java.util.ArrayList<>();
     /** Chat message when a row of a shared list is done */
     public boolean chatOnSharedDone = false;
@@ -118,6 +125,7 @@ public final class Settings {
         if (addModifier == null) addModifier = "ALT";
         if (blocked == null) blocked = new java.util.ArrayList<>();
         if (hudSource == null) hudSource = HudSource.CURRENT;
+        if (hudBackground == null) hudBackground = HudBg.GRAY;
         if (hudPins == null) hudPins = new java.util.ArrayList<>();
         hudPins.removeIf(p -> p == null || p.id == null);
         for (Pin p : hudPins) p.maxRows = Math.max(1, Math.min(20, p.maxRows));

@@ -207,7 +207,7 @@ public final class Hud {
 
     public static void render(Gfx g) {
         Model m = model(g, false);
-        if (m != null) draw(g, m, 0x90000000);
+        if (m != null) draw(g, m, Core.settings().hudBackground == Settings.HudBg.NONE ? 0 : 0x90000000);
     }
 
     /**
@@ -246,7 +246,7 @@ public final class Hud {
 
     private static void draw(Gfx g, Model m, int bg) {
         int x = m.x, y = m.y, w = m.w;
-        g.fill(x, y, x + w, y + m.h, bg);
+        if ((bg >>> 24) != 0) g.fill(x, y, x + w, y + m.h, bg);
         int ry = y + 3;
         for (int k = 0; k < m.sections.size(); k++) {
             Section sec = m.sections.get(k);

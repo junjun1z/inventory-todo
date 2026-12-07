@@ -874,6 +874,8 @@ public final class TodoPanel {
         rows.add(row("inventorytodo.config.hudSource", tr("inventorytodo.hud_source." + s.hudSource.name()
             .toLowerCase(Locale.ROOT))));
         rows.add(row("inventorytodo.config.hudPins", String.valueOf(pinnedShown())));
+        rows.add(row("inventorytodo.config.hudBackground", tr("inventorytodo.hud_bg." + s.hudBackground.name()
+            .toLowerCase(Locale.ROOT))));
         rows.add(row("inventorytodo.config.countContainer", onOff(s.countOpenContainer)));
         rows.add(row("inventorytodo.config.listScope", tr("inventorytodo.scope." + s.scope.name()
             .toLowerCase(Locale.ROOT))));
@@ -995,37 +997,40 @@ public final class TodoPanel {
                 pinsMenu(mx, my);
                 return;
             case 6:
-                s.countOpenContainer = !s.countOpenContainer;
+                s.hudBackground = cycle(Settings.HudBg.values(), s.hudBackground, dir);
                 break;
             case 7:
+                s.countOpenContainer = !s.countOpenContainer;
+                break;
+            case 8:
                 commitEdit();
                 s.scope = cycle(Settings.Scope.values(), s.scope, dir);
                 store.invalidate();
                 store.ensureLoaded();
                 break;
-            case 8: {
+            case 9: {
                 String[] mods = { "ALT", "CTRL", "SHIFT" };
                 int i = 0;
                 for (int k = 0; k < mods.length; k++) if (mods[k].equalsIgnoreCase(s.addModifier)) i = k;
                 s.addModifier = mods[(i + dir + mods.length) % mods.length];
                 break;
             }
-            case 9:
+            case 10:
                 s.maxVisibleRows = next(ROW_CHOICES, s.maxVisibleRows, dir);
                 break;
-            case 10:
+            case 11:
                 s.panelWidth = next(WIDTH_CHOICES, s.panelWidth, dir);
                 break;
-            case 11:
+            case 12:
                 s.ignoreDataWhenTargetHasNone = !s.ignoreDataWhenTargetHasNone;
                 break;
-            case 12:
+            case 13:
                 s.chatOnSharedDone = !s.chatOnSharedDone;
                 break;
-            case 13:
+            case 14:
                 blockedMenu(mx, my);
                 return;
-            case 14:
+            case 15:
                 ServerSettingsScreen.openLater(mc().openScreen());
                 return;
             default:
