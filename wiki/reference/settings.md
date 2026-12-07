@@ -18,6 +18,7 @@ Click **`≡`** in the panel header. The panel turns into the settings page; **c
 | HUD rows | 6 | 3, 4, 5, 6, 8, 10, 15 | Rows on the HUD; the rest shows as "+N more" |
 | HUD shows | Current list | Current list, Pinned lists | What the HUD shows <Badge type="tip" text="1.4.0+" /> |
 | Pinned lists... | none | | Lists shown stacked on the HUD, with lines and hide done per list ([HUD](/guide/hud#pinned-lists)) |
+| HUD background | Translucent gray | Translucent gray, None | Box behind the HUD; None shows only the text with its shadow <Badge type="tip" text="1.4.1+" /> |
 | Also count the open container | ON | ON / OFF | Adds the contents of the open chest, barrel, machine... to the counts |
 | List scope | This world | This world, All worlds | One list per world / server, or one list for everything |
 | Add-item modifier key | Alt | Alt, Ctrl, Shift | Modifier for [modifier+click adding](/guide/adding-items#alt-click-in-your-inventory) |
@@ -49,6 +50,7 @@ On Minecraft 1.8.9 and newer the settings are stored in `config/inventorytodo/se
 | `hudMaxRows` | `6` | 1–20 |
 | `hudHideDone` | `true` | HUD hides done rows |
 | `hudSource` | `"CURRENT"` | `CURRENT` or `PINNED` |
+| `hudBackground` | `"GRAY"` | `GRAY` or `NONE` <Badge type="tip" text="1.4.1+" /> |
 | `hudPins` | `[]` | Pinned lists: `id` (`personal` or a list id), `name`, `maxRows`, `hideDone` |
 | `chatOnSharedDone` | `false` | Chat message when a shared row is done |
 | `blocked` | `[]` | Blocked player names |
@@ -72,6 +74,7 @@ On 1.7.10 the settings live in the Forge config file `config/inventorytodo/inven
 | `hudOffsetX`, `hudOffsetY` | `4`, `4` | HUD distance from the screen edge |
 | `hudMaxRows` | `6` | 1–30 |
 | `hudSource` | `CURRENT` | `CURRENT` or `PINNED` (also in the ⇄ menu) |
+| `hudBackground` | `GRAY` | `GRAY` or `NONE` <Badge type="tip" text="1.4.1+" /> |
 | `hudPins` | (empty) | Pinned lists, set in the ⇄ menu → Pinned lists... |
 | `countOpenContainer` | `true` | Also count the open container |
 | `listScope` | `WORLD` | `WORLD` or `GLOBAL` |

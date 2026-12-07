@@ -16,6 +16,7 @@ The release workflow uses the section that matches the tag as the release notes.
 - The Shared tab without any shared list showed a row count of the personal list (e.g. "1-0/4") at the bottom right.
 - HUD "Pinned lists" menu: list names like "Shared: Team B" were cut off.
 - Send message: "Sending 3 rows to Alex (1 chat lines, 1 per second)" now reads "Sending to Alex (rows: 3, chat lines: 1, 1 per second)" (all 10 languages).
+- English messages with counts no longer say "1 rows": copy, import, received list, new shared list, added to a list, list full, OP clear/view (counts are shown as "rows: N"; Russian, German, French, Spanish and Portuguese follow the same pattern).
 
 ## [1.4.0] - 2026-12-06
 

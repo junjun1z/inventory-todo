@@ -47,5 +47,6 @@ To put it back into a corner, pick another **HUD position** in the settings.
 | HUD rows | 6 | 3, 4, 5, 6, 8, 10, 15. More rows show as "+N more" |
 | HUD shows | Current list | Current list / Pinned lists |
 | Pinned lists... | none | Lists to show, with lines and hide done per list |
+| HUD background <Badge type="tip" text="1.4.1+" /> | Translucent gray | Translucent gray / None (no box, only the text with its shadow) |
 
-See [Settings](/reference/settings) for all options. On 1.7.10 the positions are the four corners and Free, and there is no "hides done rows" option.
+See [Settings](/reference/settings) for all options. On 1.7.10 the positions are the four corners and Free, and there is no "hides done rows" option. The HUD background is `hudBackground` in the mod's config screen.

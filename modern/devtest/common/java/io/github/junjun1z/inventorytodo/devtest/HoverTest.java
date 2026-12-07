@@ -318,8 +318,10 @@ final class HoverTest {
                 cfg.panelWidth = origWidth;
                 cfg.hudSource = origSource;
                 setf("menu", null);
-                List<TodoEntry> rows = new ArrayList<>(store.entries.subList(0, 3));
+                List<TodoEntry> rows = new ArrayList<>(store.entries.subList(0, 1)); // one row: singular wording
                 log.add("sendTo: " + sc().sendTo("Alex", rows));
+                call("copyRows", new Class<?>[] { List.class }, rows);
+                log.add("copy message: " + getf("message"));
                 dev.closeScreen();
                 step++;
                 wait = 10;
@@ -404,6 +406,12 @@ final class HoverTest {
         java.lang.reflect.Field f = TodoPanel.class.getDeclaredField(name);
         f.setAccessible(true);
         f.set(TodoPanel.INSTANCE, v);
+    }
+
+    private static Object getf(String name) throws Exception {
+        java.lang.reflect.Field f = TodoPanel.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(TodoPanel.INSTANCE);
     }
 
     private static Object call(String name, Class<?>[] types, Object... args) throws Exception {

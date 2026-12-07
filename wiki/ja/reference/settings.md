@@ -18,6 +18,7 @@ description: Inventory ToDo のすべての設定項目と初期値・選択肢�
 | HUD の行数 | 6 | 3、4、5、6、8、10、15 | HUD に出す行数。残りは「ほか N 件」と表示 |
 | HUD の表示内容 | 表示中のリスト | 表示中のリスト、ピン留めしたリスト | HUD に出すもの <Badge type="tip" text="1.4.0+" /> |
 | ピン留めするリスト... | なし | | HUD に縦に並べるリストと、リストごとの行数・完了を隠す（[HUD](/ja/guide/hud#リストをピン留めする)） |
+| HUD の背景 | 半透明のグレー | 半透明のグレー、なし | HUD の後ろの箱。なしにすると影付きの文字だけになります <Badge type="tip" text="1.4.1+" /> |
 | 開いているコンテナの中も数える | オン | オン / オフ | 開いているチェスト・樽・機械などの中身もカウントに足します |
 | リストの範囲 | ワールドごと | ワールドごと、全ワールド共通 | ワールド・サーバーごとに別のリストにするか、全部で 1 つにするか |
 | アイテム追加の修飾キー | Alt | Alt、Ctrl、Shift | [修飾キー+クリックでの追加](/ja/guide/adding-items#インベントリで-alt-クリック) に使うキー |
@@ -49,6 +50,7 @@ Minecraft 1.8.9 以降では、設定は `config/inventorytodo/settings.json` �
 | `hudMaxRows` | `6` | 1〜20 |
 | `hudHideDone` | `true` | HUD で完了行を隠す |
 | `hudSource` | `"CURRENT"` | `CURRENT` または `PINNED` |
+| `hudBackground` | `"GRAY"` | `GRAY` または `NONE` <Badge type="tip" text="1.4.1+" /> |
 | `hudPins` | `[]` | ピン留めしたリスト：`id`（`personal` かリストの ID）、`name`、`maxRows`、`hideDone` |
 | `chatOnSharedDone` | `false` | 共有リストの行が達成されたらチャットで知らせる |
 | `blocked` | `[]` | ブロック中のプレイヤー名 |
@@ -72,6 +74,7 @@ Minecraft 1.8.9 以降では、設定は `config/inventorytodo/settings.json` �
 | `hudOffsetX`、`hudOffsetY` | `4`、`4` | HUD と画面の端の距離 |
 | `hudMaxRows` | `6` | 1〜30 |
 | `hudSource` | `CURRENT` | `CURRENT` または `PINNED`（⇄ メニューでも変更可） |
+| `hudBackground` | `GRAY` | `GRAY` または `NONE` <Badge type="tip" text="1.4.1+" /> |
 | `hudPins` | （空） | ピン留めしたリスト。⇄ メニュー → ピン留めするリスト... で設定 |
 | `countOpenContainer` | `true` | 開いているコンテナの中も数える |
 | `listScope` | `WORLD` | `WORLD` または `GLOBAL` |
