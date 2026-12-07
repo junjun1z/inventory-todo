@@ -49,13 +49,13 @@ features:
 
 ## See it in action
 
-![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](/images/hero.gif)
+![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](/images/hero-v2.gif)
 
 ## Play together
 
 Keep one **shared list** with your friends: everyone's items count toward the same goal, and hovering a row shows who brought how many. Invite with one click from the panel. Sending rows and copying lists work on any server; shared lists need the mod on the server too. See [Sharing](/guide/sharing).
 
-![Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many](/images/share.gif)
+![Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many](/images/share-v2.gif)
 
 ## Video
 

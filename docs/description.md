@@ -5,9 +5,9 @@
 > **Works in any modpack, with any combination of mods — no required dependencies.**
 > Drop it into a huge kitchen-sink pack, a tech pack, a vanilla-plus pack or plain Minecraft: it just works. Recipe viewers are optional extras, never requirements. (On Fabric it uses Fabric API, like most Fabric mods.)
 
-![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif)
+![Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero-v2.gif)
 
-![Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share.gif)
+![Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many](https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share-v2.gif)
 
 **Video:** [Watch the intro on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
 

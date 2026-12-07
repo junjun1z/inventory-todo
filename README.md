@@ -12,9 +12,9 @@ A to-do list right next to your inventory — notes and item goals that count up
 > **Works in any modpack, with any combination of mods — no required dependencies.**
 > Forge, Fabric and NeoForge, from 1.7.10 to the latest versions. Recipe viewers (NEI / JEI / EMI / REI) are optional extras. (Fabric builds use Fabric API, like most Fabric mods.)
 
-<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero.gif" alt="Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off" width="800"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/hero-v2.gif" alt="Inventory ToDo in action: add an item goal, change the goal with the mouse wheel, the HUD counts while you play, rows tick off" width="800"></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share.gif" alt="Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many" width="800"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/junjun1z/inventory-todo/main/docs/share-v2.gif" alt="Two players on one shared list: Alex puts iron ingots in a chest and the shared goal counts up on the HUD; hovering the row shows who brought how many" width="800"></p>
 
 **Video:** [Watch the intro on YouTube](https://youtu.be/wbStnT5S_GQ) · [More videos on the junjun Lab channel](https://www.youtube.com/@junjun_lab)
 
