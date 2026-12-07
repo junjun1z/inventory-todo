@@ -493,7 +493,7 @@ public final class TodoPanel {
             x += noteW + 3;
             b.add(new Btn(HitType.BTN_ADD_ITEM, x, fy + 1, itemW, item, can));
             x += itemW + 2;
-            b.add(new Btn(HitType.BTN_SHARE, x, fy + 1, SHARE_BTN_W, "⇄", true));
+            b.add(new Btn(HitType.BTN_SHARE, x, fy + 1, SHARE_BTN_W, SHARE_GLYPH, true));
         }
         return b;
     }
@@ -2436,6 +2436,8 @@ public final class TodoPanel {
             info = "";
         } else if (searchOpen || settingsOpen) {
             info = searchOpen && !results.isEmpty() ? tr("inventorytodo.search.count", results.size()) : "";
+        } else if (noRowsView()) {
+            info = ""; // the store still holds another tab's rows here
         } else if (selecting) {
             int n = selectedRows().size();
             info = n + " / " + store.entries.size();
@@ -2675,7 +2677,9 @@ public final class TodoPanel {
             int y = m.y + 2 + r * MENU_ROW_H;
             MenuItem it = m.items.get(i);
             if (i == hover && it.enabled) g.fill(m.x + 1, y, m.x + m.w - 1, y + MENU_ROW_H, C_BTN_HOVER);
-            g.text(g.trim(it.label, m.w - 7), m.x + 5, y + 2, it.color, it.enabled);
+            // trim() counts color codes like the "[x] " prefix's as glyphs: only trim what really does not fit
+            String label = g.textWidth(it.label) <= m.w - 7 ? it.label : g.trim(it.label, m.w - 7);
+            g.text(label, m.x + 5, y + 2, it.color, it.enabled);
         }
         if (m.scroll > 0) g.text("\u25b2", m.x + m.w - 8, m.y + 2, C_TEXT_HINT, false);
         if (m.scroll + m.visible < m.items.size()) g.text("\u25bc", m.x + m.w - 8, m.y + m.h - 10, C_TEXT_HINT, false);
@@ -2688,9 +2692,29 @@ public final class TodoPanel {
     private void drawButton(Gfx g, int x, int y, int w, int h, String label, int mx, int my, boolean enabled) {
         boolean hover = enabled && inside(mx, my, x, y, w, h) && menu == null;
         g.fill(x, y, x + w, y + h, hover ? C_BTN_HOVER : (enabled ? C_BTN : 0xFF2A2A3A));
+        if (SHARE_GLYPH.equals(label)) {
+            drawSwapArrows(g, x + (w - 8) / 2, y + (h - 9) / 2, enabled ? 0xFFFFFFFF : C_TEXT_OFF);
+            return;
+        }
         String s = g.trim(label, w - 2);
         if (s.isEmpty()) s = label;
         g.text(s, x + (w - g.textWidth(s)) / 2 + 1, y + (h - 8) / 2 + 1, enabled ? 0xFFFFFFFF : C_TEXT_OFF, enabled);
+    }
+
+    private static final String SHARE_GLYPH = "⇄";
+
+    /** Two arrows (8 x 9) drawn with fills: old fonts have no good glyph for the share button */
+    private static void drawSwapArrows(Gfx g, int x, int y, int c) {
+        // right arrow on top
+        g.fill(x, y + 2, x + 7, y + 3, c);
+        g.fill(x + 5, y, x + 6, y + 5, c);
+        g.fill(x + 6, y + 1, x + 7, y + 4, c);
+        g.fill(x + 7, y + 2, x + 8, y + 3, c);
+        // left arrow below
+        g.fill(x + 1, y + 6, x + 8, y + 7, c);
+        g.fill(x + 2, y + 4, x + 3, y + 9, c);
+        g.fill(x + 1, y + 5, x + 2, y + 8, c);
+        g.fill(x, y + 6, x + 1, y + 7, c);
     }
 
     /** Sub-pixel offset while dragging (applied by renderers that support it) */

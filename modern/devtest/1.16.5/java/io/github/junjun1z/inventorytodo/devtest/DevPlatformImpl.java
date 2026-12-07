@@ -188,4 +188,29 @@ public class DevPlatformImpl implements DevPlatform {
     public void disconnect() {
         mc().stop();
     }
+
+    // ---- hover test (GLFW moves the cursor and sends the move event)
+
+    @Override
+    public void moveMouse(double x, double y) {
+        double s = mc().getWindow().getGuiScale();
+        org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc().getWindow().getWindow(), x * s + s / 2, y * s + s / 2);
+    }
+
+    @Override
+    public void parkMouse() {
+        org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc().getWindow().getWindow(), 1, mc().getWindow().getHeight() - 2);
+    }
+
+    @Override
+    public int guiScale() {
+        return mc().options.guiScale;
+    }
+
+    @Override
+    public void setGuiScale(int scale) {
+        mc().options.guiScale = scale;
+        mc().options.save();
+        mc().resizeDisplay();
+    }
 }

@@ -189,4 +189,49 @@ public class DevPlatformImpl implements DevPlatform {
     public void disconnect() {
         mc().shutdown();
     }
+
+    // ---- hover test
+
+    @Override
+    public void moveMouse(double x, double y) {
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc());
+        int f = sr.getScaleFactor();
+        org.lwjgl.input.Mouse.setCursorPosition((int) (x * f + f / 2), mc().displayHeight - (int) (y * f + f / 2) - 1);
+    }
+
+    @Override
+    public void parkMouse() {
+        org.lwjgl.input.Mouse.setCursorPosition(1, 1);
+    }
+
+    @Override
+    public int guiScale() {
+        return mc().gameSettings.guiScale;
+    }
+
+    @Override
+    public void setGuiScale(int scale) {
+        mc().gameSettings.guiScale = scale;
+        mc().gameSettings.saveOptions();
+    }
+
+    @Override
+    public boolean openContainer(final String kind) {
+        final MinecraftServer server = mc().getIntegratedServer();
+        server.addScheduledTask(() -> {
+            EntityPlayerMP p = player(server);
+            if (kind.equals("chest")) p.displayGUIChest(new net.minecraft.inventory.InventoryBasic("Chest", false, 27));
+            else if (kind.equals("crafting")) {
+                // the container closes unless the block is really there (test world only)
+                net.minecraft.util.math.BlockPos pos = p.getPosition().down();
+                p.world.setBlockState(pos, net.minecraft.init.Blocks.CRAFTING_TABLE.getDefaultState());
+                p.displayGui(new net.minecraft.block.BlockWorkbench.InterfaceCraftingTable(p.world, pos));
+            } else if (kind.equals("furnace")) {
+                net.minecraft.util.math.BlockPos pos = p.getPosition().down().east();
+                p.world.setBlockState(pos, net.minecraft.init.Blocks.FURNACE.getDefaultState());
+                p.displayGUIChest((net.minecraft.tileentity.TileEntityFurnace) p.world.getTileEntity(pos));
+            }
+        });
+        return true;
+    }
 }

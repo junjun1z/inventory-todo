@@ -3,6 +3,16 @@
 All notable changes to Inventory ToDo. The newest version is at the top.
 The release workflow uses the section that matches the tag as the release notes.
 
+## [1.4.1] - 2026-12-07
+
+### Fixed
+- Minecraft 1.8.9 - 1.12.2: with the panel or HUD shown, the screen got darker or lighter (or slightly tinted) depending on what the mouse was over, so it flickered while moving the mouse over items and blocks. Recipe viewer items (JEI) were affected too. The panel now restores the render state the way the game expects.
+- Minecraft 1.7.10 - 1.12.2: the line under the first row was missing (faint lines were dropped by the alpha test).
+- The share button showed a tiny, hard to read arrow on old versions; it is now drawn as two arrows on every version.
+- The Shared tab without any shared list showed a row count of the personal list (e.g. "1-0/4") at the bottom right.
+- HUD "Pinned lists" menu: list names like "Shared: Team B" were cut off.
+- Send message: "Sending 3 rows to Alex (1 chat lines, 1 per second)" now reads "Sending to Alex (rows: 3, chat lines: 1, 1 per second)" (all 10 languages).
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

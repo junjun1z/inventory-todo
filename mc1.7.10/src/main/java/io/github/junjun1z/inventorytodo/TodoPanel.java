@@ -534,7 +534,7 @@ public final class TodoPanel {
             x += noteW + 3;
             b.add(new Btn(HitType.BTN_ADD_ITEM, x, fy + 1, itemW, item, can));
             x += itemW + 2;
-            b.add(new Btn(HitType.BTN_SHARE, x, fy + 1, SHARE_BTN_W, "⇄", true));
+            b.add(new Btn(HitType.BTN_SHARE, x, fy + 1, SHARE_BTN_W, SHARE_GLYPH, true));
         }
         return b;
     }
@@ -2292,6 +2292,7 @@ public final class TodoPanel {
             if (dragging) GL11.glTranslatef(dragFracX, dragFracY, 0f);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_ALPHA_TEST); // faint fills (row separators) would be dropped
             // hover effects are off while a menu is open
             int hx = menu != null ? -1000 : mx, hy = menu != null ? -1000 : my;
             if (store.minimized) drawMini(hx, hy);
@@ -2361,6 +2362,8 @@ public final class TodoPanel {
             info = "";
         } else if (searchOpen) {
             info = results.isEmpty() ? "" : tr("inventorytodo.search.count", results.size());
+        } else if (noRowsView()) {
+            info = ""; // the store still holds another tab's rows here
         } else if (selecting) {
             int n = selectedRows().size();
             info = n + " / " + store.entries.size();
@@ -2634,7 +2637,7 @@ public final class TodoPanel {
             int y = m.y + 2 + r * MENU_ROW_H;
             MenuItem it = m.items.get(i);
             if (i == hover && it.enabled) Gui.drawRect(m.x + 1, y, m.x + m.w - 1, y + MENU_ROW_H, C_BTN_HOVER);
-            String label = fr.trimStringToWidth(it.label, m.w - 7);
+            String label = fr.getStringWidth(it.label) <= m.w - 7 ? it.label : fr.trimStringToWidth(it.label, m.w - 7);
             if (it.enabled) fr.drawStringWithShadow(label, m.x + 5, y + 2, it.color);
             else fr.drawString(label, m.x + 5, y + 2, it.color);
         }
@@ -2650,12 +2653,32 @@ public final class TodoPanel {
     private void drawButton(int x, int y, int w, int h, String label, int mx, int my, boolean enabled) {
         boolean hover = enabled && inside(mx, my, x, y, w, h);
         Gui.drawRect(x, y, x + w, y + h, hover ? C_BTN_HOVER : (enabled ? C_BTN : 0xFF2A2A3A));
+        if (SHARE_GLYPH.equals(label)) {
+            drawSwapArrows(x + (w - 8) / 2, y + (h - 9) / 2, enabled ? 0xFFFFFFFF : 0xFF000000 | C_TEXT_OFF);
+            return;
+        }
         FontRenderer fr = font();
         String s = fr.trimStringToWidth(label, w - 2);
         if (s.isEmpty()) s = label; // e.g. a single CJK character would be trimmed away completely
         int tx = x + (w - fr.getStringWidth(s)) / 2 + 1, ty = y + (h - 8) / 2 + 1;
         if (enabled) fr.drawStringWithShadow(s, tx, ty, 0xFFFFFF);
         else fr.drawString(s, tx, ty, C_TEXT_OFF);
+    }
+
+    private static final String SHARE_GLYPH = "⇄";
+
+    /** Two arrows (8 x 9) drawn with fills: the font has no good glyph for the share button */
+    private static void drawSwapArrows(int x, int y, int c) {
+        // right arrow on top
+        Gui.drawRect(x, y + 2, x + 7, y + 3, c);
+        Gui.drawRect(x + 5, y, x + 6, y + 5, c);
+        Gui.drawRect(x + 6, y + 1, x + 7, y + 4, c);
+        Gui.drawRect(x + 7, y + 2, x + 8, y + 3, c);
+        // left arrow below
+        Gui.drawRect(x + 1, y + 6, x + 8, y + 7, c);
+        Gui.drawRect(x + 2, y + 4, x + 3, y + 9, c);
+        Gui.drawRect(x + 1, y + 5, x + 2, y + 8, c);
+        Gui.drawRect(x, y + 6, x + 1, y + 7, c);
     }
 
     private static void drawItem(int x, int y, ItemStack stack) {
@@ -2667,6 +2690,7 @@ public final class TodoPanel {
         } finally {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
         }
     }
 }

@@ -135,7 +135,7 @@
   "inventorytodo.share.send.busy": "Die vorige Liste wird noch gesendet",
   "inventorytodo.share.send.too_large": "Zu groß für den Chat - Kopie nutzen",
   "inventorytodo.share.send.queued": "Sende an %s...",
-  "inventorytodo.share.send.sending": "Sende %s Zeilen an %s (%s Chatzeilen, 1 pro Sekunde)",
+  "inventorytodo.share.send.sending": "Sende an %2$s (Zeilen: %1$s, Chatzeilen: %3$s, 1 pro Sekunde)",
   "inventorytodo.share.copied": "%s Zeilen kopiert - mit „Aus Zwischenablage importieren“ einfügen",
   "inventorytodo.share.import.none": "Die Zwischenablage enthält keine Inventory-ToDo-Liste",
   "inventorytodo.share.import.too_new": "Die Liste stammt aus einem neueren Inventory ToDo - bitte aktualisieren",

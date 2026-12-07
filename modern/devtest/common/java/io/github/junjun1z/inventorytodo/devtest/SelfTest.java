@@ -65,6 +65,12 @@ public final class SelfTest {
             Log.info("SHARE SELFTEST armed: " + flag.trim());
             return;
         }
+        if (flag.contains("hover")) {
+            HoverTest ht = new HoverTest(dev);
+            Core.devTick = ht::tick;
+            Log.info("HOVERTEST armed");
+            return;
+        }
         if (flag.contains("showcase")) {
             Showcase sc = new Showcase(dev);
             Core.devTick = sc::tick;

@@ -411,4 +411,16 @@ public class DevPlatformImpl implements DevPlatform {
     public void disconnect() {
         mc().stop();
     }
+
+    @Override
+    public int guiScale() {
+        return mc().options.guiScale().get();
+    }
+
+    @Override
+    public void setGuiScale(int scale) {
+        mc().options.guiScale().set(scale);
+        mc().options.save();
+        mc().resizeGui();
+    }
 }

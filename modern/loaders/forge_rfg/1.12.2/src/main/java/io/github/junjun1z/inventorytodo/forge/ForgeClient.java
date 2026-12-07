@@ -18,7 +18,6 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.GL11;
 
 import io.github.junjun1z.inventorytodo.core.Core;
 import io.github.junjun1z.inventorytodo.core.Hud;
@@ -26,6 +25,7 @@ import io.github.junjun1z.inventorytodo.core.Keys;
 import io.github.junjun1z.inventorytodo.core.ReflectViewers;
 import io.github.junjun1z.inventorytodo.core.TodoPanel;
 import io.github.junjun1z.inventorytodo.mc.GfxImpl;
+import io.github.junjun1z.inventorytodo.mc.GlGuard;
 import io.github.junjun1z.inventorytodo.mc.McImpl;
 
 /** Client-side glue (panel, HUD, sharing on the client). Loaded only on the client. */
@@ -122,13 +122,11 @@ public final class ForgeClient {
     @SubscribeEvent(priority = EventPriority.LOW)
     public void onDraw(GuiScreenEvent.DrawScreenEvent.Post e) {
         if (!(e.getGui() instanceof GuiContainer)) return;
-        GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        GlGuard gl = GlGuard.push();
         try {
             PANEL.render(e.getGui(), new GfxImpl(e.getGui()), e.getMouseX(), e.getMouseY());
         } finally {
-            GL11.glPopAttrib();
-            GL11.glPopMatrix();
+            gl.pop();
         }
     }
 
@@ -148,13 +146,11 @@ public final class ForgeClient {
         if (e.getType() != RenderGameOverlayEvent.ElementType.ALL) return;
         Minecraft mc = mc();
         if (mc.currentScreen != null || mc.gameSettings.hideGUI) return;
-        GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        GlGuard gl = GlGuard.push();
         try {
             Hud.render(new GfxImpl(null));
         } finally {
-            GL11.glPopAttrib();
-            GL11.glPopMatrix();
+            gl.pop();
         }
     }
 }

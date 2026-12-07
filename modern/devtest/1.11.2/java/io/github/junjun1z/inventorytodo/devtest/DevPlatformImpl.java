@@ -189,4 +189,29 @@ public class DevPlatformImpl implements DevPlatform {
     public void disconnect() {
         mc().shutdown();
     }
+
+    // ---- hover test
+
+    @Override
+    public void moveMouse(double x, double y) {
+        net.minecraft.client.gui.ScaledResolution sr = new net.minecraft.client.gui.ScaledResolution(mc());
+        int f = sr.getScaleFactor();
+        org.lwjgl.input.Mouse.setCursorPosition((int) (x * f + f / 2), mc().displayHeight - (int) (y * f + f / 2) - 1);
+    }
+
+    @Override
+    public void parkMouse() {
+        org.lwjgl.input.Mouse.setCursorPosition(1, 1);
+    }
+
+    @Override
+    public int guiScale() {
+        return mc().gameSettings.guiScale;
+    }
+
+    @Override
+    public void setGuiScale(int scale) {
+        mc().gameSettings.guiScale = scale;
+        mc().gameSettings.saveOptions();
+    }
 }

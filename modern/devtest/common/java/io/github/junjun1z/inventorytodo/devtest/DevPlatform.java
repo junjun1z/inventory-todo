@@ -47,6 +47,19 @@ public interface DevPlatform {
     /** GIF scene: moves the player to a good looking place. Default: nothing. */
     default void gifPlace() {}
 
+    /** Opens a container screen through the integrated server: chest, crafting or furnace. False if not available. */
+    default boolean openContainer(String kind) {
+        return false;
+    }
+
+    /** GUI scale option (0 = auto); -1 if not available */
+    default int guiScale() {
+        return -1;
+    }
+
+    /** Sets the GUI scale option (0 = auto). Default: nothing. */
+    default void setGuiScale(int scale) {}
+
     /** Moves the game's mouse to the bottom-left corner (no hover tooltips in screenshots). Default: nothing. */
     default void parkMouse() {}
 

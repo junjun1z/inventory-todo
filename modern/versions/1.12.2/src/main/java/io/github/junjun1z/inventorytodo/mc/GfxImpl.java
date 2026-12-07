@@ -27,6 +27,7 @@ public class GfxImpl implements Gfx {
 
     @Override
     public void fill(int x1, int y1, int x2, int y2, int argb) {
+        GlStateManager.disableAlpha(); // the alpha test drops faint fills (row separators) otherwise
         Gui.drawRect(x1, y1, x2, y2, argb);
         GlStateManager.color(1f, 1f, 1f, 1f);
     }
